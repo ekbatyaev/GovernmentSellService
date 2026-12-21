@@ -24,8 +24,9 @@ _CODE_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE | re.MULT
 
 def _extract_json(content: str) -> Any:
     """
-    Достаёт JSON из ответа модели, даже если он обёрнут в markdown-разметку
-    (```json ... ```) или окружён лишним текстом.
+    Удаляет Markdown-ограждение и разбирает ответ модели как JSON.
+    Если ответ целиком не разбирается, пытается извлечь JSON-объект из окружающего текста.
+    При неудаче возбуждает LLMResponseParseError.
     """
     cleaned = content.strip()
 
@@ -55,7 +56,7 @@ class LLMClient:
     api_key: str = settings.llm_api_key
     api_base: str = settings.llm_base_url or "https://tenders.systeme.ru/litellm/v1"
     model_name: str = settings.llm_model_name or "deepseek-v4.1-flash"
-    max_tokens: int = 60000
+    max_tokens: int = 150000
     temperature: float = 0.6
     request_timeout: float = 100.0
     max_retries: int = 3
@@ -69,14 +70,9 @@ class LLMClient:
         temperature: Optional[float] = None
     ) -> dict:
         """
-        Отправляет запрос в LLM (Yandex Cloud, Responses API) с retry-логикой
-        и обработкой ошибок.
-
-        user_content: строка или список content-блоков (input_text/input_image и т.д.)
-        guided_json: JSON-схема для structured output (опционально)
-        system_prompt: переопределить системный промпт по умолчанию (опционально)
-
-        Возвращает распарсенный JSON-объект из output_text ответа модели.
+        Отправляет запрос к модели через Responses API с опциональной JSON-схемой и возвращает разобранный JSON.
+        Повторяет попытки при таймаутах, ошибках соединения, ответах 429 и 5xx и ошибках разбора JSON.
+        При исчерпании попыток или отказе API со статусом ниже 500, кроме 429, возбуждает LLMRequestError.
         """
 
         text_format = (

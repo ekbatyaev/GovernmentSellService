@@ -15,6 +15,7 @@ from app.settings import logger
 
 
 async def put_newsletter(db: AsyncSession, newsletter: NewsLetter) -> NewsLetterDatabase:
+    """Сохраняет новую подписку на рассылку и возвращает созданную запись."""
     new_newsletter = NewsLetterDatabase(**newsletter.model_dump())
     db.add(new_newsletter)
     try:
@@ -27,6 +28,7 @@ async def put_newsletter(db: AsyncSession, newsletter: NewsLetter) -> NewsLetter
 
 
 async def search_newsletters(db: AsyncSession, filters: FilterNewsLetters) -> list[NewsLetter]:
+    """Фильтрует подписки по спискам адресов, типов закупок и округов, сортируя результаты по email."""
     query = select(NewsLetterDatabase)
 
     if filters.list_emails:
@@ -47,11 +49,13 @@ async def search_newsletters(db: AsyncSession, filters: FilterNewsLetters) -> li
 
 
 async def get_newsletter(db: AsyncSession, guid: str) -> NewsLetter | None:
+    """Возвращает подписку по GUID или None, если запись отсутствует."""
     newsletter = await db.get(NewsLetterDatabase, guid)
     return newsletter
 
 
 async def delete_newsletter(db: AsyncSession, guid: str) -> bool:
+    """Удаляет подписку по GUID и возвращает True при удалении или False, если запись отсутствует."""
     newsletter = await db.get(NewsLetterDatabase, guid)
     if not newsletter:
         return False
@@ -62,6 +66,10 @@ async def delete_newsletter(db: AsyncSession, guid: str) -> bool:
 
 async def update_newsletter(db: AsyncSession, guid: str,
                             updated_newsletter: UpdateNewsLetter) -> Literal["not found", "updated"]:
+    """
+    Обновляет переданные поля подписки по GUID, пропуская значения None.
+    Возвращает "updated" или "not found".
+    """
     query = select(NewsLetterDatabase).where(NewsLetterDatabase.guid == guid)
 
     newsletter = await db.scalar(query)
@@ -87,6 +95,10 @@ async def update_newsletter(db: AsyncSession, guid: str,
 async def confirm_newsletter(db: AsyncSession, option_newsletter_data:
                              ConfirmOptionNewsLetter) -> Literal["not found", "expired", "too many attempts",
                                                                  "invalid", "failed", "deleted", "created"]:
+    """
+    Проверяет код подтверждения, его привязку к email, срок действия и интервал между попытками.
+    При верном коде удаляет его, создаёт или удаляет подписку и возвращает статус операции.
+    """
     try:
         auth_code = await get_auth_code(db, option_newsletter_data.guid)
     except IntegrityError as e:

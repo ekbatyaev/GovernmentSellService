@@ -13,6 +13,7 @@ from typing import Literal
 
 
 async def put_auth_code(db: AsyncSession, auth_code: AuthCode) -> AuthCodeDatabase:
+    """Сохраняет код подтверждения в БД и возвращает созданную запись."""
     new_auth_code = AuthCodeDatabase(**auth_code.model_dump())
     db.add(new_auth_code)
     try:
@@ -25,11 +26,13 @@ async def put_auth_code(db: AsyncSession, auth_code: AuthCode) -> AuthCodeDataba
 
 
 async def get_auth_code(db: AsyncSession, guid: str) -> AuthCode | None:
+    """Возвращает запись кода подтверждения по GUID или None, если запись отсутствует."""
     auth_code = await db.get(AuthCodeDatabase, guid)
     return auth_code
 
 
 async def delete_auth_code(db: AsyncSession, guid: str) -> bool:
+    """Удаляет код по GUID и возвращает True при удалении или False, если запись отсутствует."""
     auth_code = await db.get(AuthCodeDatabase, guid)
     if not auth_code:
         return False
@@ -40,6 +43,10 @@ async def delete_auth_code(db: AsyncSession, guid: str) -> bool:
 
 async def update_auth_code(db: AsyncSession, guid: str,
                            updated_auth_code: UpdateAuthCode) -> Literal["not found", "updated"]:
+    """
+    Обновляет переданные поля кода по GUID, пропуская значения None.
+    Возвращает "updated" или "not found".
+    """
     try:
         auth_code = await get_auth_code(db, guid)
     except IntegrityError as e:
@@ -65,6 +72,10 @@ async def update_auth_code(db: AsyncSession, guid: str,
 
 
 async def search_auth_codes(db: AsyncSession, filters: FilterAuthCode) -> list[AuthCode]:
+    """
+    Фильтрует коды по email и периодам создания или последней проверки.
+    Возвращает записи от новых к старым.
+    """
     query = select(AuthCodeDatabase)
 
     if filters.email:
@@ -93,6 +104,10 @@ async def search_auth_codes(db: AsyncSession, filters: FilterAuthCode) -> list[A
 async def check_auth_code(db: AsyncSession, guid: str, code: int, email: str) -> Literal["not found", "expired",
                                                                                          "too many attempts",
                                                                                          "invalid", "approved"]:
+    """
+    Проверяет код по GUID и email с учётом срока действия и интервала между попытками.
+    Удаляет просроченный код, обновляет время проверки при допустимой попытке и возвращает статус.
+    """
     try:
         auth_code = await get_auth_code(db, guid)
     except IntegrityError as e:
@@ -129,6 +144,10 @@ async def check_auth_code(db: AsyncSession, guid: str, code: int, email: str) ->
 
 
 async def send_auth_code(db: AsyncSession, email: str) -> StatusAuthCode:
+    """
+    Если для email нет кода, созданного за последние пять минут, отправляет новый шестизначный код и сохраняет его в БД.
+    Возвращает статус операции и GUID при успешном сохранении.
+    """
     created_at_from = datetime.now(MOSCOW_TZ).replace(tzinfo=None) - timedelta(minutes=5)
     try:
         auth_codes = await search_auth_codes(db, FilterAuthCode(email=email, created_at_from=created_at_from))

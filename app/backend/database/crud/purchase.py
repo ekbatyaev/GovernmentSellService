@@ -9,6 +9,7 @@ from typing import Literal
 
 
 async def put_purchase(db: AsyncSession, notice: Notice) -> NoticeDatabase:
+    """Сохраняет новое извещение о закупке и возвращает созданную запись."""
     new_purchase = NoticeDatabase(**notice.model_dump())
     db.add(new_purchase)
     try:
@@ -21,6 +22,10 @@ async def put_purchase(db: AsyncSession, notice: Notice) -> NoticeDatabase:
 
 
 async def search_purchases(db: AsyncSession, filters: FilterNotice) -> list[Notice]:
+    """
+    Ищет закупки по реквизитам, типам, регионам, сумме, датам и файлу-источнику.
+    При необходимости применяет фильтры OEM и ITM и сортирует результаты от новых публикаций к старым.
+    """
     query = select(NoticeDatabase)
 
     if filters.name:
@@ -94,11 +99,13 @@ async def search_purchases(db: AsyncSession, filters: FilterNotice) -> list[Noti
 
 
 async def get_purchase(db: AsyncSession, guid: str) -> Notice | None:
+    """Возвращает извещение о закупке по GUID или None, если запись отсутствует."""
     purchase = await db.get(NoticeDatabase, guid)
     return purchase
 
 
 async def delete_purchase(db: AsyncSession, guid: str) -> bool:
+    """Удаляет извещение по GUID и возвращает True при удалении или False, если запись отсутствует."""
     purchase = await db.get(NoticeDatabase, guid)
     if not purchase:
         return False
@@ -108,6 +115,10 @@ async def delete_purchase(db: AsyncSession, guid: str) -> bool:
 
 
 async def update_purchase(db: AsyncSession, guid: str, updated_notice: UpdateNotice) -> Literal["not found", "updated"]:
+    """
+    Обновляет переданные поля извещения по GUID, пропуская значения None.
+    Возвращает "updated" или "not found".
+    """
     query = select(NoticeDatabase).where(NoticeDatabase.guid == guid)
 
     notice = await db.scalar(query)
@@ -131,8 +142,10 @@ async def update_purchase(db: AsyncSession, guid: str, updated_notice: UpdateNot
 
 
 async def upsert_notice(db: AsyncSession, purchase: Notice) -> Literal["created", "updated"]:
-    """INSERT или дополняющий UPDATE. Безопасен при конкурентных вызовах:
-    повторное чтение под FOR UPDATE + union-merge. Возвращает created/updated."""
+    """
+    Создаёт или обновляет извещение по регистрационному номеру и типу закупки.
+    При обновлении объединяет списки документов и сведения о результатах, затем возвращает "created" или "updated".
+    """
     for attempt in range(2):
         try:
             notice = await db.scalar(

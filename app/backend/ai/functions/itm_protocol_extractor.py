@@ -1,5 +1,5 @@
 import asyncio
-from typing import Dict, Any
+from typing import Any
 from app.backend.ai.client import client
 from app.settings import logger
 
@@ -106,8 +106,12 @@ GUIDED_JSON = {
 }
 
 
-async def itm_get_model_extraction(message) -> Dict:
-
+async def itm_get_model_extraction(message) -> dict:
+    """
+    Передаёт текст закупочного документа модели и возвращает словарь с победителем, его ИНН,
+    итоговой ценой контракта и другими участниками.
+    При ошибке запроса записывает её в журнал и пробрасывает исключение.
+    """
     user_content = \
         [
             {
@@ -117,7 +121,7 @@ async def itm_get_model_extraction(message) -> Dict:
         ]
 
     try:
-        fields: Dict[str, Any] = await client.send_request(system_prompt=SYSTEM_PROMPT,
+        fields: dict[str, Any] = await client.send_request(system_prompt=SYSTEM_PROMPT,
                                                            user_content=user_content, guided_json=GUIDED_JSON,
                                                            temperature=0.1)
         logger.info(fields)

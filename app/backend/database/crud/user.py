@@ -8,6 +8,7 @@ from typing import Literal
 
 
 async def put_user(db: AsyncSession, user: User) -> UserDatabase:
+    """Сохраняет нового пользователя в БД и возвращает созданную запись."""
     new_user = UserDatabase(**user.model_dump())
     db.add(new_user)
     try:
@@ -20,6 +21,7 @@ async def put_user(db: AsyncSession, user: User) -> UserDatabase:
 
 
 async def search_users(db: AsyncSession, filters: FilterUser) -> list[User]:
+    """Ищет пользователей по email, роли и периоду создания, сортируя результаты по email."""
     query = select(UserDatabase)
 
     if filters.email:
@@ -43,11 +45,13 @@ async def search_users(db: AsyncSession, filters: FilterUser) -> list[User]:
 
 
 async def get_user(db: AsyncSession, guid: str) -> User | None:
+    """Возвращает пользователя по GUID или None, если запись отсутствует."""
     user = await db.get(UserDatabase, guid)
     return user
 
 
 async def delete_user(db: AsyncSession, guid: str) -> bool:
+    """Удаляет пользователя по GUID и возвращает True при удалении или False, если запись отсутствует."""
     user = await db.get(UserDatabase, guid)
     if not user:
         return False
@@ -57,6 +61,10 @@ async def delete_user(db: AsyncSession, guid: str) -> bool:
 
 
 async def update_user(db: AsyncSession, guid: str, updated_user: UpdateUser) -> Literal["not found", "updated"]:
+    """
+    Обновляет переданные поля пользователя по GUID, пропуская значения None.
+    Возвращает "updated" или "not found".
+    """
     query = select(UserDatabase).where(UserDatabase.guid == guid)
 
     user = await db.scalar(query)
@@ -80,6 +88,10 @@ async def update_user(db: AsyncSession, guid: str, updated_user: UpdateUser) -> 
 
 
 async def login_user(db: AsyncSession, email: str, password: str) -> LoginUser:
+    """
+    Проверяет email и пароль и возвращает токен доступа при успешном входе.
+    При неверных учётных данных возвращает статус "invalid".
+    """
     result = await db.execute(select(UserDatabase).where(UserDatabase.email == email))
     user = result.scalar_one_or_none()
 
