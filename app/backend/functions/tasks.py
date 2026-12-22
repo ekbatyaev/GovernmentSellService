@@ -6,6 +6,7 @@ current_job: dict = {"name": None, "status": "idle", "message": None}
 
 
 async def run_job(name: str, func, *args, **kwargs):
+    """Выполняет асинхронную задачу и обновляет её статус на "done" или "error"."""
     global current_job
     try:
         await func(*args, **kwargs)
@@ -16,6 +17,10 @@ async def run_job(name: str, func, *args, **kwargs):
 
 
 def start_job(background: BackgroundTasks, name: str, func, *args, **kwargs):
+    """
+    Помечает задачу как запущенную и добавляет её в очередь фоновых задач FastAPI.
+    Возвращает ошибку HTTP 409, если другая задача уже выполняется.
+    """
     global current_job
     if current_job["status"] == "running":
         raise HTTPException(

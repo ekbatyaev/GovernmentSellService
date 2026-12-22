@@ -7,6 +7,10 @@ scheduler: AsyncIOScheduler | None = None
 
 
 async def create_scheduler() -> AsyncIOScheduler:
+    """
+    Создаёт планировщик и регистрирует ежедневную задачу на заданное время по Москве.
+    Возвращает настроенный планировщик без запуска.
+    """
     s = AsyncIOScheduler(timezone=MOSCOW_TZ)
     s.add_job(
         daily_task,

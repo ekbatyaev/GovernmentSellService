@@ -14,6 +14,7 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/users/login")
 
 
 def hash_password(password: str) -> str:
+    """Хеширует пароль с помощью рекомендованной конфигурации pwdlib."""
     return password_hash.hash(password)
 
 
@@ -21,6 +22,10 @@ async def get_current_user(
     token: str = Depends(oauth2_scheme),
     db: AsyncSession = Depends(get_db),
 ) -> User | None:
+    """
+    Проверяет Bearer-токен и загружает пользователя по GUID из поля sub.
+    Возвращает HTTP 401 при недействительном токене, отсутствии пользователя или роли guest.
+    """
     credentials_error = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Invalid token",
@@ -40,11 +45,13 @@ async def get_current_user(
 
 
 async def require_admin(user: UserDatabase = Depends(get_current_user)) -> UserDatabase:
+    """Возвращает текущего пользователя с ролью admin, иначе возбуждает HTTPException со статусом 403."""
     if user.role != "admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin only")
     return user
 
 
 async def require_token(token: str = Header()):
+    """Сверяет токен из HTTP-заголовка с системным токеном и отклоняет несовпадение со статусом 401."""
     if not secrets.compare_digest(settings.system_token, token):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")

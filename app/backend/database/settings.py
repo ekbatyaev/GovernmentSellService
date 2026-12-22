@@ -1,6 +1,5 @@
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
-
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncConnection,
@@ -9,7 +8,6 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 from sqlalchemy.orm import declarative_base
-
 from app.settings import settings
 
 DATABASE_URL = (
@@ -33,21 +31,25 @@ Base = declarative_base()
 
 
 async def init_db() -> None:
+    """Создаёт отсутствующие таблицы PostgreSQL по метаданным SQLAlchemy."""
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
 
 async def dispose_db() -> None:
+    """Освобождает пул соединений SQLAlchemy, закрывая свободные соединения."""
     await engine.dispose()
 
 
 async def get_db() -> AsyncIterator[AsyncSession]:
+    """Предоставляет асинхронную сессию БД и закрывает её после использования."""
     async with Session() as db:
         yield db
 
 
 @asynccontextmanager
 async def db_session() -> AsyncIterator[AsyncSession]:
+    """Предоставляет асинхронную сессию БД, фиксирует изменения при успешном выходе и откатывает их при исключении."""
     async with Session() as db:
         try:
             yield db
@@ -60,15 +62,9 @@ async def db_session() -> AsyncIterator[AsyncSession]:
 @asynccontextmanager
 async def advisory_lock(lock_key: int) -> AsyncIterator[bool]:
     """
-    Пытается взять advisory-лок и гарантированно снимает его на ТОМ ЖЕ соединении.
-
-        async with advisory_lock(42) as acquired:
-            if not acquired:
-                return
-            ...
-
-    Соединение держится всё время жизни блока: advisory-лок привязан к соединению,
-    поэтому брать и снимать его через разные сессии нельзя.
+    Пытается без ожидания получить advisory-блокировку PostgreSQL по ключу
+    и передаёт в блок результат попытки.
+    При выходе освобождает полученную блокировку на том же соединении.
     """
     async with engine.connect() as conn:
         acquired = bool(
@@ -82,6 +78,10 @@ async def advisory_lock(lock_key: int) -> AsyncIterator[bool]:
 
 
 async def advisory_unlock(conn: AsyncConnection | AsyncSession, lock_key: int) -> bool:
+    """
+    Освобождает advisory-блокировку по ключу на переданном соединении или соединении сессии.
+    Возвращает True, если блокировка была снята, иначе False.
+    """
     return bool(
         (await conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": lock_key})).scalar()
     )

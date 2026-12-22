@@ -22,6 +22,10 @@ class InvalidDownloadContentError(Exception):
 
 
 def _guess_filename(response: httpx.Response, url: str, fallback: str = "downloaded_file") -> str:
+    """
+    Определяет безопасное имя файла по Content-Disposition или URL ответа.
+    Если имени нет, использует запасное имя с расширением по Content-Type, когда тип известен.
+    """
     cd = response.headers.get("Content-Disposition", "")
     match = re.search(r'filename\*?=(?:UTF-8\'\')?"?([^";]+)"?', cd, flags=re.IGNORECASE)
     if match:
@@ -36,10 +40,7 @@ def _guess_filename(response: httpx.Response, url: str, fallback: str = "downloa
 
 
 def _is_retryable_download_error(exc: BaseException) -> bool:
-    """
-    Повторяем 429, 5xx, сетевые сбои
-    и получение некорректного содержимого.
-    """
+    """Разрешает повтор загрузки при статусах 429 и 5xx, транспортных ошибках и некорректном содержимом."""
     if isinstance(exc, httpx.HTTPStatusError):
         status = exc.response.status_code
         return status == 429 or status >= 500
@@ -54,7 +55,10 @@ def _is_retryable_download_error(exc: BaseException) -> bool:
 
 
 def _wait_retry_after(retry_state) -> float:
-    """При 429 ждём столько, сколько просит сервер в Retry-After, иначе растущая пауза."""
+    """
+    При статусе 429 использует числовой Retry-After с пределом в 300 секунд.
+    В остальных случаях вычисляет паузу по стандартной стратегии повторов.
+    """
     exc = retry_state.outcome.exception()
     if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 429:
         retry_after = exc.response.headers.get("Retry-After", "")
@@ -64,6 +68,7 @@ def _wait_retry_after(retry_state) -> float:
 
 
 def _log_download_retry(retry_state) -> None:
+    """Записывает в журнал причину повтора загрузки, номер попытки и время ожидания."""
     logger.warning(
         "DOWNLOAD RETRY | %s",
         format_log_kv(
@@ -89,6 +94,11 @@ async def download_file(
     filename: Optional[str] = None,
     task_id: str | None = None,
 ) -> Path:
+    """
+    Скачивает документ во временный файл, проверяет содержимое,
+    при необходимости уточняет расширение и возвращает итоговый путь.
+    Повторяет загрузку при временных ошибках и удаляет временный файл при неудаче.
+    """
     download_dir = ensure_dir(download_dir)
     client = await get_client()
     started = time.perf_counter()
@@ -260,6 +270,10 @@ async def download_file(
 
 
 async def download_multipart_rar(parts: list[Entry], work_dir: Path, task_id: str | None = None) -> Path:
+    """
+    Параллельно скачивает тома RAR и возвращает путь к стартовому тому.
+    Если стартовый том не отмечен, возвращает путь к тому с наименьшим номером.
+    """
     logger.info("MULTIPART_RAR START | %s", format_log_kv(task_id=task_id, parts=len(parts)))
 
     try:

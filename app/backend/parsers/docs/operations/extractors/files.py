@@ -26,7 +26,8 @@ class SkipDocument(Exception):
 
 def _read_text_file(path: Path) -> str:
     """
-    Своё чтение .txt: kreuzberg не определяет cp1251 и отдаёт мойбейк.
+    Проверяет размер TXT-файла и отклоняет бинарное содержимое.
+    Определяет кодировку, декодирует текст и убирает пробельные символы по краям.
     """
     size = path.stat().st_size
     if size > MAX_TEXT_FILE_BYTES:
@@ -40,7 +41,10 @@ def _read_text_file(path: Path) -> str:
 
 
 async def _ocr_pdf_page(path: Path, page_index: int = 0, task_id: str | None = None) -> str:
-    """OCR ТОЛЬКО указанной страницы: рендерим её в PNG и распознаём."""
+    """
+    Преобразует указанную страницу PDF в PNG и распознаёт её текст.
+    При ошибке возвращает пустую строку.
+    """
     started = time.perf_counter()
     try:
         png = await asyncio.to_thread(
@@ -70,8 +74,9 @@ async def _ocr_pdf_page(path: Path, page_index: int = 0, task_id: str | None = N
 
 async def _extract_pdf_title_text(path: Path, task_id: str | None = None) -> str:
     """
-    Читаем только титульный лист: сначала текстовый слой первой страницы,
-    при коротком результате — OCR первой страницы.
+    Извлекает текстовый слой первой страницы PDF.
+    Если текста мало и OCR включён, пытается распознать первую страницу и при
+    пустом результате сохраняет исходный текст.
     """
     result = await extract_file(path, config=PDF_PAGES_CONFIG)
     pages = getattr(result, "pages", None) or []
@@ -94,10 +99,7 @@ async def _extract_pdf_title_text(path: Path, task_id: str | None = None) -> str
 
 
 async def _extract_pdf_full_text(path: Path, task_id: str | None = None) -> str:
-    """
-    Полный текст PDF с теми же лимитами, что были в исходных (неиспользовавшихся)
-    read_pdf_file_pypdf/pymupdf: не больше MAX_PDF_PAGES страниц и MAX_TEXT_CHARS символов.
-    """
+    """Извлекает текст PDF с ограничением по числу страниц и количеству символов."""
     result = await extract_file(path, config=PDF_PAGES_CONFIG)
     pages = getattr(result, "pages", None) or []
 
@@ -134,17 +136,11 @@ async def _extract_text(
     converted_legacy: Path | None = None,
 ) -> str:
     """
-    Единая точка извлечения текста. Бросает ValueError на неподдерживаемый формат.
-
-    full_text=False у PDF означает «только титульный лист» — это оптимизация ровно
-    под поиск проектировщика. Для всего остального (протоколы, ТЗ) нужен full_text=True,
-    иначе в модель и в поиск слов-маячков уйдёт одна первая страница.
-
-    converted_legacy — путь к OOXML-версии для legacy-форматов (.doc/.xls/.ppt/.odt),
-    подготовленный вызовом convert_legacy_batch(). Если None и soffice доступен —
-    конвертируем одиночным вызовом; если soffice недоступен — читаем как есть,
-    битость вычистит salvage в extract_one.
+    Извлекает текст по фактическому формату файла и возбуждает SkipDocument для неподдерживаемых форматов.
+    Для PDF читает первую страницу или весь документ в пределах лимитов,
+    а для старых офисных форматов по возможности использует конвертацию.
     """
+
     ext = path.suffix.lower()
 
     if ext not in SUPPORTED_EXTENSIONS:
@@ -188,7 +184,7 @@ async def extract_one(
     path: Path, task_id: str | None, full_text: bool = False,
     converted_legacy: Path | None = None
 ) -> ExtractInfo:
-    """Возвращает (path, text, error). Исключения не пробрасывает."""
+    """Извлекает текст одного файла и возвращает ExtractInfo с текстом, признаком пропуска или описанием ошибки."""
     started = time.perf_counter()
     try:
         text = await _extract_text(path, task_id=task_id, full_text=full_text,

@@ -1,8 +1,7 @@
-from app.backend.database.models import NoticeDatabase
 from app.backend.database.settings import db_session
 from app.settings import logger
-from app.schemas.purchase import Notice, FilterNotice, UpdateNotice
-from app.backend.database.crud.purchase import search_purchases, put_purchase, update_purchase, upsert_notice
+from app.schemas.purchase import Notice
+from app.backend.database.crud.purchase import upsert_notice
 from sqlalchemy.exc import IntegrityError
 from typing import Literal
 import asyncio
@@ -10,6 +9,10 @@ import asyncio
 
 async def save_purchase_record(purchase: Notice, registration_numbers_dict_per_day: dict,
                                record_semaphore: asyncio.Semaphore) -> None:
+    """
+    Создаёт или обновляет запись по извещению и добавляет её регистрационный номер
+    в дневную сводку по результату сохранения.
+    """
     async with record_semaphore:
         try:
             async with db_session() as db:
@@ -69,6 +72,10 @@ async def save_purchase_record(purchase: Notice, registration_numbers_dict_per_d
 
 async def save_protocol_record(protocol: Notice, registration_numbers_dict_per_day: dict,
                                record_semaphore: asyncio.Semaphore) -> None:
+    """
+    Создаёт или обновляет запись по протоколу и добавляет её регистрационный номер
+    в дневную сводку по результату сохранения.
+    """
     async with record_semaphore:
         try:
             async with db_session() as db:

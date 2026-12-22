@@ -9,6 +9,10 @@ _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 async def send_email(to_email, subject, body, attachments=None):
+    """
+    Отправляет HTML-письмо через Exchange Web Services и прикрепляет файлы, если они переданы.
+    При некорректном адресе пропускает отправку, а ошибки отправки записывает в журнал и пробрасывает.
+    """
     if not to_email or not _EMAIL_RE.match(to_email):
         logger.error(f"Пропускаю отправку — некорректный email: {to_email!r}")
         return

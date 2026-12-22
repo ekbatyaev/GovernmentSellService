@@ -10,8 +10,7 @@ from app.backend.parsers.docs.operations.regex.fields import (is_working_documen
 
 
 async def _run_llm(extractor, text: str) -> dict:
-    # Страховка по объёму: PDF режется при чтении, но протокол может прийти и
-    # толстым docx/xlsx, у которых своего лимита нет.
+    """Обрезает текст до лимита символов и вызывает модель с ограничением числа одновременных запросов."""
     if len(text) > MAX_TEXT_CHARS:
         logger.warning("LLM INPUT TRUNCATED | %s", format_log_kv(text_len=len(text), limit=MAX_TEXT_CHARS))
         text = text[:MAX_TEXT_CHARS]
@@ -28,8 +27,8 @@ async def compute_fields(
     task_id: str | None = None,
 ) -> Optional[dict]:
     """
-    Считает поля для одного документа. Ничего не мутирует, поэтому безопасно
-    вызывать параллельно. None — ошибка, {} — сливать нечего.
+    Извлекает поля протокола через модель, ищет проектировщика на титульном листе или проверяет маркеры ТЗ.
+    Возвращает пустой словарь при отсутствии полей и None при ошибке.
     """
     try:
         task = classify_document(filename, protocol_mode, filter_type)

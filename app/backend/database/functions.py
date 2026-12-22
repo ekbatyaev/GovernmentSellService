@@ -7,12 +7,15 @@ from collections import OrderedDict
 
 
 def merge_unique_list(old: list, new: list) -> list:
+    """Объединяет два списка без дубликатов, сохраняя порядок первого появления элементов."""
     return list(dict.fromkeys([*old, *new]))
 
 
 def merge_result_info(old: dict, new: dict) -> dict:
-    """Union значений полей: дедуп по ';'-чанкам, порядок сохраняется.
-    Повторный прогон пайплайна не плодит дубли."""
+    """
+    Объединяет значения каждого поля, разделяя их по точке с запятой.
+    Удаляет пустые фрагменты и повторы, сохраняя порядок первого появления.
+    """
     result = {}
     for field in set(old) | set(new):
         chunks: "OrderedDict[str, None]" = OrderedDict()
@@ -26,6 +29,7 @@ def merge_result_info(old: dict, new: dict) -> dict:
 
 
 async def create_admin_user(user: User) -> None:
+    """Создаёт учётную запись администратора, если указанный email ещё не зарегистрирован."""
     async with db_session() as db:
         try:
             users = await search_users(db, FilterUser(email=str(user.email)))

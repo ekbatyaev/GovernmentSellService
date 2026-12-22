@@ -23,12 +23,14 @@ last_process_day_at, last_backfill_at = None, None
 
 @service_router.get(f"/health", response_model=ResponseModel)
 async def health_check(db: AsyncSession = Depends(get_db)):
+    """Проверяет доступность БД простым запросом и при успехе возвращает статус success."""
     await db.execute(select(1))
     return ResponseModel(status_message="success", data={})
 
 
 @service_router.get("/stats", response_model=ResponseModel, status_code=status.HTTP_200_OK)
 async def get_statistics(db: AsyncSession = Depends(get_db)):
+    """Возвращает количество закупок и подписок, текущее московское время и сохранённые отметки запуска задач."""
     global last_backfill_at, last_process_day_at
     purchases_count = await db.scalar(select(func.count()).select_from(NoticeDatabase))
     newsletter_count = await db.scalar(select(func.count()).select_from(NewsLetterDatabase))
@@ -41,11 +43,13 @@ async def get_statistics(db: AsyncSession = Depends(get_db)):
 
 @service_router.get("/stats/job_status", response_model=ResponseModel, status_code=status.HTTP_200_OK)
 async def get_job_status():
+    """Возвращает имя, статус и сообщение текущей фоновой задачи."""
     return ResponseModel(status_message="success", data=current_job)
 
 
 @service_router.post("/send_auth_code/{email}", response_model=ResponseModel, status_code=status.HTTP_200_OK)
 async def call_send_auth_code(email: str, db: AsyncSession = Depends(get_db)):
+    """Запрашивает отправку кода подтверждения на указанный email и при успехе возвращает GUID кода."""
     try:
         send_auth_code_status: StatusAuthCode = await send_auth_code(db, email)
         if send_auth_code_status.status_message == "created":
@@ -66,6 +70,10 @@ async def call_send_auth_code(email: str, db: AsyncSession = Depends(get_db)):
 
 @service_router.post("/run/process_day", response_model=ResponseModel, status_code=status.HTTP_200_OK)
 async def run_process_day(process_day_info: ProcessDayService, background: BackgroundTasks):
+    """
+    Ставит в очередь обработку закупок за выбранную дату с заданным фильтром.
+    Записывает время постановки задачи и возвращает дату обработки.
+    """
     global last_process_day_at
     date_str = process_day_info.date.strftime("%Y-%m-%d")
     start_job(background, "run_process_day", process_day, date_str,
@@ -76,6 +84,10 @@ async def run_process_day(process_day_info: ProcessDayService, background: Backg
 
 @service_router.post("/run/process_period", response_model=ResponseModel, status_code=status.HTTP_200_OK)
 async def run_process_period(process_period_info: ProcessPeriodService, background: BackgroundTasks):
+    """
+    Ставит в очередь обработку закупок за заданный период и возвращает её параметры.
+    Сохраняет время постановки задачи в last_process_day_at.
+    """
     global last_process_day_at
     start_job(background, "run_process_period", process_period,
               process_period_info.date_from, process_period_info.date_to, process_period_info.filter_number)

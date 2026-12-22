@@ -19,8 +19,8 @@ import hashlib
 
 def _shorten_filename(name: str, max_bytes: int = 240) -> str:
     """
-    Сокращает имя файла до допустимой длины в UTF-8.
-    Сохраняет расширение и добавляет хеш для предотвращения коллизий.
+    Сокращает длинное имя файла до лимита в байтах UTF-8, добавляя короткий хеш и
+    по возможности сохраняя расширение.
     """
     encoded = name.encode("utf-8")
 
@@ -47,7 +47,10 @@ def _shorten_filename(name: str, max_bytes: int = 240) -> str:
 
 
 def sniff_mime(path: Path) -> str:
-    """Реальный MIME-тип по содержимому, а не по расширению."""
+    """
+    Определяет MIME-тип по содержимому файла.
+    При ошибке возвращает application/octet-stream.
+    """
     try:
         return magic.from_file(str(path), mime=True)
     except Exception as e:
@@ -57,12 +60,9 @@ def sniff_mime(path: Path) -> str:
 
 def safe_member_target(extract_to: Path, name: str) -> Path:
     """
-    Безопасное формирование пути для распаковки ZIP/RAR.
-
-    - Защита от Zip Slip.
-    - Поддержка Windows-разделителей.
-    - Сокращение слишком длинных имён.
-    - Проверка выхода за пределы директории распаковки.
+    Проверяет имя записи архива, сокращает длинные компоненты и
+    возвращает путь внутри каталога распаковки.
+    При небезопасном пути возбуждает ValueError.
     """
     name = name.replace("\\", "/")
     pure = PurePosixPath(name)
@@ -109,8 +109,8 @@ def safe_member_target(extract_to: Path, name: str) -> Path:
 
 def _soffice_convert_batch(files: list[Path], out_dir: Path) -> dict[Path, Path] | None:
     """
-    Один вызов soffice на пачку файлов одинакового целевого формата.
-    Возвращает {исходный путь: конвертированный путь} для успешных.
+    Группирует файлы по целевому формату и конвертирует их пакетами через LibreOffice.
+    Возвращает словарь соответствий исходных путей успешно созданным файлам.
     """
     if not files or not SOFFICE_BIN:
         return {}
@@ -172,10 +172,8 @@ async def convert_legacy_batch(
     files: list[Path], task_id: str | None = None
 ) -> tuple[dict[Path, Path], Path | None]:
     """
-    Пакетная конвертация legacy-файлов. Вызывать ОДИН РАЗ на батч файлов
-    (из merge_files перед фазой извлечения) — стоимость запуска soffice
-    делится на всю пачку. Возвращает (маппинг, tmp_dir); tmp_dir удаляет
-    вызывающий код после завершения батча.
+    Конвертирует файлы старых офисных форматов во временном каталоге в отдельном потоке.
+    Возвращает словарь путей к результатам и каталог для последующей очистки.
     """
     legacy = [f for f in files if f.suffix.lower() in LEGACY_OFFICE_EXTENSIONS]
     if not legacy:
@@ -197,6 +195,7 @@ async def convert_legacy_batch(
 
 
 def is_binary_bytes(data: bytes) -> bool:
+    """Проверяет первые 4096 байт на нулевые байты и долю текстовых символов, чтобы выявить бинарное содержимое."""
     if not data:
         return False
     head = data[:4096]
@@ -207,6 +206,7 @@ def is_binary_bytes(data: bytes) -> bool:
 
 
 def detect_encoding(data: bytes) -> str:
+    """Определяет кодировку байтов через charset-normalizer и при необходимости перебирает запасные кодировки."""
     best = from_bytes(data).best()
     if best and best.encoding:
         return best.encoding
@@ -222,9 +222,9 @@ def detect_encoding(data: bytes) -> str:
 
 def detect_true_extension(path: Path) -> str:
     """
-    Расширение по содержимому (python-magic).
-    Суффикс и содержимое не совпадают — не проблема: файл обрабатывается
-    как тот тип, каким он является на самом деле. Не опознано — суффикс.
+    Определяет расширение по MIME-типу, учитывая исходный суффикс
+    для офисных ZIP-контейнеров и пропускаемых форматов.
+    Возвращает исходный суффикс для неизвестного MIME-типа и возбуждает ValueError для запрещённых типов.
     """
     ext = path.suffix.lower()
     mime = sniff_mime(path)

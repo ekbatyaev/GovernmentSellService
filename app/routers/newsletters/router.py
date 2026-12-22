@@ -17,6 +17,7 @@ newsletter_router = APIRouter(prefix="/newsletters", tags=["newsletters"], depen
 
 @newsletter_router.post("", response_model=ResponseModel, status_code=status.HTTP_201_CREATED)
 async def call_put_newsletter(newsletter: NewsLetter, db: AsyncSession = Depends(get_db)):
+    """Создаёт подписку на рассылку и возвращает сохранённую запись с HTTP 201."""
     try:
         new_newsletter = await put_newsletter(db, newsletter)
     except IntegrityError:
@@ -29,6 +30,7 @@ async def call_put_newsletter(newsletter: NewsLetter, db: AsyncSession = Depends
 
 @newsletter_router.get("/{guid}", response_model=ResponseModel, status_code=status.HTTP_200_OK)
 async def call_get_newsletter(guid: str, db: AsyncSession = Depends(get_db)):
+    """Возвращает подписку по GUID или HTTP 404, если запись отсутствует."""
     try:
         newsletter = await get_newsletter(db, guid)
         if not newsletter:
@@ -41,6 +43,10 @@ async def call_get_newsletter(guid: str, db: AsyncSession = Depends(get_db)):
 
 @newsletter_router.delete("/{guid}", response_model=ResponseModel, status_code=status.HTTP_200_OK)
 async def call_delete_newsletter(guid: str, db: AsyncSession = Depends(get_db)):
+    """
+    Удаляет подписку по GUID и возвращает её идентификатор.
+    Если запись отсутствует, возвращает HTTP 404.
+    """
     try:
         newsletter_delete_status = await delete_newsletter(db, guid)
         if not newsletter_delete_status:
@@ -52,6 +58,10 @@ async def call_delete_newsletter(guid: str, db: AsyncSession = Depends(get_db)):
 
 @newsletter_router.patch("/{guid}", response_model=ResponseModel, status_code=status.HTTP_200_OK)
 async def call_update_newsletter(guid: str, updated_newsletter: UpdateNewsLetter, db: AsyncSession = Depends(get_db)):
+    """
+    Частично обновляет подписку по GUID и возвращает её идентификатор.
+    Если запись отсутствует, возвращает HTTP 404.
+    """
     try:
         newsletter_update_status = await update_newsletter(db, guid, updated_newsletter)
         if newsletter_update_status == "not found":
@@ -66,6 +76,7 @@ async def call_search_newsletters(
     filters: FilterNewsLetters,
     db: AsyncSession = Depends(get_db)
 ):
+    """Возвращает список подписок, соответствующих переданным фильтрам."""
     try:
         newsletters = await search_newsletters(db, filters)
     except IntegrityError:
@@ -75,6 +86,10 @@ async def call_search_newsletters(
 
 @newsletter_router.post("/confirm", response_model=ResponseModel, status_code=status.HTTP_200_OK)
 async def call_confirm_newsletter(option_newsletter_data: ConfirmOptionNewsLetter, db: AsyncSession = Depends(get_db)):
+    """
+    Подтверждает подписку или отписку по проверочному коду.
+    При успехе возвращает статус операции и GUID кода.
+    """
     try:
         newsletter_confirm_status = await confirm_newsletter(db, option_newsletter_data)
         if newsletter_confirm_status == "created":

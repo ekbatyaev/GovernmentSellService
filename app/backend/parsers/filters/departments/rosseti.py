@@ -1,6 +1,6 @@
 import re
 from app.backend.parsers.filters.functions import normalize
-from app.backend.parsers.filters.models import RossetiFilter
+from app.backend.parsers.filters.schemas import RossetiFilter
 
 # Фильтры в формате регулярных выражений
 
@@ -113,6 +113,10 @@ TARGET_PATTERNS_ROSSETI = [re.compile(p, re.IGNORECASE) for p in TARGET_OBJECT_P
 
 
 def request_filters_rosseti(customer_name, work_name) -> RossetiFilter:
+    """
+    Проверяет заказчика и вид работ по критериям «Россетей» с учётом исключений по предмету закупки.
+    Возвращает решение, его причину и результаты отдельных проверок.
+    """
 
     customer_name = normalize(customer_name)
     work_name = normalize(work_name)

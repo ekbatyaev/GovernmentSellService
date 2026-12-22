@@ -8,11 +8,16 @@ RAR_OLDSTYLE_SUBPART_RE = re.compile(r"^(?P<base>.+)\.r(?P<part>\d{2})$", re.IGN
 
 
 def is_rar_part_filename(name: str) -> bool:
+    """Проверяет, соответствует ли имя файла формату тома RAR вида .partN.rar или .rNN."""
     name = (name or "").strip()
     return bool(RAR_PART_RE.match(name) or RAR_OLDSTYLE_SUBPART_RE.match(name))
 
 
 def get_rar_group_info(filename: str) -> RarAnalysisInfo | None:
+    """
+    Определяет по имени файла схему именования RAR, базовое имя, номер тома и признак первого тома.
+    Возвращает None, если имя не соответствует известным шаблонам.
+    """
     filename = (filename or "")
 
     m = RAR_PART_RE.match(filename)

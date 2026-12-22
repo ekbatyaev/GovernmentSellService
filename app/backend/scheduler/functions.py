@@ -10,10 +10,12 @@ from typing import Any
 
 
 def moscow_datetime() -> datetime:
+    """Возвращает текущие дату и время по Москве без информации о часовом поясе."""
     return datetime.now(MOSCOW_TZ).replace(tzinfo=None)
 
 
 async def get_row_base_info(purchase: Notice) -> dict[str, Any]:
+    """Формирует базовую строку отчёта с реестровым номером, названием, суммой, датами и заказчиком закупки."""
     row = {
         "Реестровый номер": purchase.registration_number,
         "Название закупки": purchase.name,
@@ -27,6 +29,7 @@ async def get_row_base_info(purchase: Notice) -> dict[str, Any]:
 
 
 async def complete_row_tender(filter_name: str, purchase: Notice) -> dict[str, Any]:
+    """Дополняет базовую строку отчёта полями для Россетей, OEM или ITM и ссылкой на закупку в ЕИС."""
     row = await get_row_base_info(purchase)
 
     if filter_name == "Тендеры для Россетей":
@@ -69,6 +72,10 @@ async def complete_row_tender(filter_name: str, purchase: Notice) -> dict[str, A
 
 
 async def clean_notices(db: AsyncSession, **kwargs) -> None:
+    """
+    Удаляет из БД извещения, подходящие под переданные фильтры.
+    При IntegrityError на отдельной записи пишет в журнал и продолжает удаление.
+    """
     try:
         purchases = await search_purchases(db, FilterNotice(**kwargs))
     except IntegrityError as e:
@@ -91,6 +98,10 @@ async def clean_notices(db: AsyncSession, **kwargs) -> None:
 
 
 async def clean_auth_codes(db: AsyncSession, **kwargs) -> None:
+    """
+    Удаляет из БД коды подтверждения, подходящие под переданные фильтры.
+    При IntegrityError на отдельной записи пишет в журнал и продолжает удаление.
+    """
     try:
         auth_codes = await search_auth_codes(db, FilterAuthCode(**kwargs))
     except IntegrityError as e:

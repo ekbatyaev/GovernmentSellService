@@ -16,6 +16,11 @@ from sqlalchemy.exc import IntegrityError
 
 
 async def daily_task() -> ResultDailyTask:
+    """
+    Обрабатывает закупки за предыдущий день по Москве, повторяя обработку при сбоях.
+    Удаляет старые извещения и просроченные коды подтверждения, затем рассылает отчёты подписчикам.
+    Возвращает статус задачи, дату и счётчики созданных, обновлённых и пропущенных записей по группам с подписчиками.
+    """
     logger.info(f"Daily job started at {moscow_datetime().strftime("%d.%m.%Y %H:%M:%S")}")
 
     yesterday = (moscow_datetime() - timedelta(days=1)).date()

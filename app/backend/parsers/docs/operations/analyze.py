@@ -17,13 +17,14 @@ from app.backend.parsers.docs.operations.compute import compute_fields
 
 
 def iter_candidate_files(target: Path) -> Iterable[Path]:
+    """Рекурсивно перебирает файлы каталога в порядке сортировки путей, пропуская символические ссылки."""
     for p in sorted(target.rglob("*")):
         if p.is_file() and not p.is_symlink():
             yield p
 
 
 def is_temp_or_junk_file(path: Path) -> bool:
-    """Временные файлы офисных пакетов и мусор из архивов."""
+    """Распознаёт временные файлы Office и LibreOffice и служебные файлы macOS по имени и пути."""
     name = path.name
     return (
         name.startswith("~$")          # MS Office: ~$документ.docx
@@ -34,6 +35,7 @@ def is_temp_or_junk_file(path: Path) -> bool:
 
 
 def is_office_zip(path: Path) -> bool:
+    """Проверяет по расширению, относится ли файл к офисным форматам на основе ZIP."""
     return path.suffix.lower() in OFFICE_ZIP_EXTENSIONS
 
 
@@ -45,13 +47,20 @@ async def analyze_file_and_merge_results(
     filter_type: int = 0,
     task_id: str | None = None,
 ) -> AnalyzeStats:
+    """
+    Обрабатывает документ, каталог или архив и добавляет извлечённые поля и имена документов в накопители.
+    Возвращает счётчики успешных, пропущенных и неудачных обработок.
+    """
     path = Path(path)
     stats = AnalyzeStats()
 
     logger.info("READ_PATH START | %s", format_log_kv(task_id=task_id, path=path))
 
     async def merge_files(files: List[Path]) -> None:
-        """Извлекаем параллельно, сливаем последовательно — порядок детерминирован."""
+        """
+        При необходимости конвертирует офисные файлы и параллельно извлекает текст и поля документов.
+        Пропускает повторные имена и добавляет результаты в накопители в исходном порядке.
+        """
         if not files:
             return
 
@@ -148,6 +157,10 @@ async def analyze_file_and_merge_results(
                 shutil.rmtree(lo_tmp, ignore_errors=True)
 
     async def walk(target: Path, depth: int = 0) -> None:
+        """
+        Обходит каталоги, передаёт документы на обработку и распаковывает вложенные архивы до заданной глубины.
+        Учитывает пропуски и ошибки в статистике.
+        """
         try:
             if not target.exists():
                 stats.failed += 1

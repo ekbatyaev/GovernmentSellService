@@ -15,6 +15,7 @@ purchase_router = APIRouter(prefix="/purchases", tags=["purchases"], dependencie
 
 @purchase_router.post("", response_model=ResponseModel, status_code=status.HTTP_201_CREATED)
 async def call_put_purchase(notice: Notice, db: AsyncSession = Depends(get_db)):
+    """Создаёт извещение о закупке и возвращает сохранённую запись с HTTP 201."""
     try:
         new_purchase = await put_purchase(db, notice)
     except IntegrityError:
@@ -30,6 +31,7 @@ async def call_search_purchases(
     filters: FilterNotice,
     db: AsyncSession = Depends(get_db)
 ):
+    """Возвращает список закупок, соответствующих переданным фильтрам."""
     try:
         purchases = await search_purchases(db, filters)
     except IntegrityError:
@@ -39,6 +41,7 @@ async def call_search_purchases(
 
 @purchase_router.get("/{guid}", response_model=ResponseModel, status_code=status.HTTP_200_OK)
 async def call_get_purchase(guid: str, db: AsyncSession = Depends(get_db)):
+    """Возвращает извещение по GUID или HTTP 404, если запись отсутствует."""
     try:
         purchase = await get_purchase(db, guid)
         if not purchase:
@@ -51,6 +54,10 @@ async def call_get_purchase(guid: str, db: AsyncSession = Depends(get_db)):
 
 @purchase_router.delete("/{guid}", response_model=ResponseModel, status_code=status.HTTP_200_OK)
 async def call_delete_purchase(guid: str, db: AsyncSession = Depends(get_db)):
+    """
+    Удаляет извещение по GUID и возвращает его идентификатор.
+    Если запись отсутствует, возвращает HTTP 404.
+    """
     try:
         purchase_delete_status = await delete_purchase(db, guid)
         if not purchase_delete_status:
@@ -62,6 +69,10 @@ async def call_delete_purchase(guid: str, db: AsyncSession = Depends(get_db)):
 
 @purchase_router.patch("/{guid}", response_model=ResponseModel, status_code=status.HTTP_200_OK)
 async def call_update_purchase(guid: str, updated_notice: UpdateNotice, db: AsyncSession = Depends(get_db)):
+    """
+    Частично обновляет извещение по GUID и возвращает его идентификатор.
+    Если запись отсутствует, возвращает HTTP 404.
+    """
     try:
         purchase_update_status = await update_purchase(db, guid, updated_notice)
         if purchase_update_status == "not found":

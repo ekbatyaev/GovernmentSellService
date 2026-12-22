@@ -12,6 +12,10 @@ TZ_FILENAME_RE = re.compile(
 
 
 def classify_document(filename: str, protocol_mode: bool, filter_type: int) -> str:
+    """
+    Выбирает задачу по имени файла, режиму обработки протоколов и типу фильтра.
+    Возвращает задачу разбора протокола, поиска проектировщика, поиска маркеров ТЗ или TASK_NONE.
+    """
     filename = str(filename).strip()
 
     if protocol_mode and "протокол" in filename.lower() and filter_type in PROTOCOL_EXTRACTORS:

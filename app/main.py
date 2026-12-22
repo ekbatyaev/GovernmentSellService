@@ -17,7 +17,7 @@ from app.routers.purchases.router import purchase_router
 from app.routers.newsletters.router import newsletter_router
 from app.routers.services.router import service_router
 from app.settings import async_client_fastapi
-from app.backend.parsers.request_archives import async_client
+from app.backend.parsers.archives.config import async_client
 from fastapi.staticfiles import StaticFiles
 from app.settings import BASE_DIR
 from app.backend.database.functions import create_admin_user
@@ -26,6 +26,11 @@ from app.schemas.user import User
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    """
+    При запуске инициализирует БД, создаёт администратора при отсутствии его учётной записи и запускает планировщик.
+    Создаёт временный каталог и подключает файловый журнал Uvicorn.
+    При завершении останавливает планировщик и освобождает ресурсы БД и HTTP-клиентов.
+    """
 
     scheduler = None
 

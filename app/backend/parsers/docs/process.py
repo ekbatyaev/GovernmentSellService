@@ -27,6 +27,10 @@ async def process_one_attached_file_and_merge(
     protocol_mode: bool = False,
     filter_type: int = 1,
 ) -> ProcessStats:
+    """
+    Скачивает одиночное вложение или тома RAR и добавляет результаты анализа в переданные накопители.
+    Возвращает статистику или описание ошибки и удаляет рабочий каталог после обработки.
+    """
 
     result: ProcessStats
     work_dir = None
@@ -107,7 +111,9 @@ async def process_attached_files_and_merge(
     filter_type: int = 1,
 ) -> Tuple[Dict, List]:
     """
-    Основная точка входа (async).
+    Группирует вложения и последовательно объединяет результаты их обработки с ранее сохранёнными данными.
+    Для Россетей выбирает самое длинное название проектировщика, а для OEM сводит маркеры ТЗ к «Есть» или «Нету».
+    Возвращает словарь полей и список уникальных имён обработанных документов.
     """
     tmp_dir = ensure_dir(tmp_dir)
     accumulator = init_result_accumulator(field_mode=filter_type)

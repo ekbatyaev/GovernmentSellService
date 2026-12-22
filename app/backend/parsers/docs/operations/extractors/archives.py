@@ -14,8 +14,8 @@ import shutil
 
 def _fix_zip_name(name: str) -> str:
     """
-    Имена в cp866/cp1251 zipfile прочитал как cp437 — возвращаем кириллицу.
-    UTF-8-имена zipfile декодирует сам, их не трогаем.
+    Пробует восстановить кириллицу в имени файла ZIP, ошибочно прочитанном как CP437.
+    Выбирает вариант с наибольшим числом кириллических букв.
     """
     if not any(ord(c) > 127 for c in name):
         return name
@@ -32,6 +32,11 @@ def _fix_zip_name(name: str) -> str:
 
 
 def _extract_zip(path: Path, extract_to: Path) -> int:
+    """
+    Проверяет число записей и суммарный распакованный размер ZIP-архива.
+    Извлекает файлы по проверенным путям, пропуская символические ссылки, конфликты имён и запрещённые типы.
+    Возвращает число извлечённых файлов.
+    """
     problems: list[str] = []
     extracted = 0
 
@@ -210,9 +215,8 @@ def _extract_zip(path: Path, extract_to: Path) -> int:
 
 def _extract_rar(path: Path, extract_to: Path) -> int:
     """
-    Распаковка RAR с изоляцией ошибок на уровне члена: битый/зашифрованный
-    файл пропускается, остальные распаковываются. Фатальные проблемы
-    архива целиком бросают RuntimeError.
+    Распаковывает RAR-архив и возвращает число успешно извлечённых записей.
+    Пропускает записи, которые не удалось извлечь, и возбуждает исключение при ошибке всего архива.
     """
     problems: list[str] = []
     try:
@@ -262,6 +266,10 @@ def _extract_rar(path: Path, extract_to: Path) -> int:
 
 
 async def extract_archive(path: Path, extract_to: Path, task_id: str | None = None) -> None:
+    """
+    Определяет формат архива по содержимому и распаковывает его в указанный каталог в отдельном потоке.
+    Записывает в журнал число извлечённых записей и время распаковки.
+    """
     ext = await asyncio.to_thread(
         detect_true_extension, path
     )

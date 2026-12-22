@@ -19,6 +19,10 @@ _DESIGNER_LEGAL_FORM_RE = re.compile(
 
 
 def pick_longest_designer(value: str) -> str:
+    """
+    Выбирает самое длинное непустое название из строки с разделителем «точка с запятой».
+    Если названий нет, возвращает пустую строку.
+    """
     parts = []
     for x in (value or "").split(";"):
         x = x.strip()
@@ -28,6 +32,7 @@ def pick_longest_designer(value: str) -> str:
 
 
 def _normalize_designer_name(value: str) -> str:
+    """Нормализует кавычки, пробелы, написание «М-ЭНЕРГО» и полную форму ООО в названии проектировщика."""
     value = (value or "").replace(" ", " ").replace("“", "«").replace("”", "»")
     if value.count('"') >= 2:
         value = value.replace('"', "«", 1).replace('"', "»", 1)
@@ -47,26 +52,34 @@ def _normalize_designer_name(value: str) -> str:
 
 
 def normalize_for_title_check(text: str) -> str:
+    """
+    Приводит текст к нижнему регистру, заменяет «ё» на «е» и сводит последовательности
+    пробельных символов к одному пробелу.
+    """
     text = (text or "").replace(" ", " ").replace("Ё", "Е").replace("ё", "е")
     return re.sub(r"\s+", " ", text).strip().lower()
 
 
 def is_working_documentation_title_page(text: str) -> bool:
-    """Титульный лист рабочей документации. Основной маркер: 'РАБОЧАЯ ДОКУМЕНТАЦИЯ'."""
+    """Проверяет, содержит ли текст фразу «рабочая документация», используемую как признак титульного листа."""
     normalized = normalize_for_title_check(text)
     return bool(normalized) and bool(re.search(r"рабочая\s+документация", normalized))
 
 
 def check_availability_of_fields_from_text(text: str) -> str:
     """
-    Ищет признаки ПЧ/УПП/ШУ и т.п. Корни слов, чтобы покрыть падежи и числа.
+    Ищет в тексте аббревиатуры и словесные признаки оборудования и систем управления.
+    Возвращает «Есть» при совпадении или «Нету».
     """
     pattern = r"(ПЧ|ЧП|УПП|SCADA|ШУ|преобразоват.*частот|устройств.*плавн.*пуск|шкаф.*управл)"
     return "Есть" if re.search(pattern, text, re.IGNORECASE) else "Нету"
 
 
 def extract_designer_from_title_text(text: str) -> str:
-    """Достаёт проектировщика с титульного листа. Если явного кандидата нет — ''."""
+    """
+    Ищет на титульном листе названия организаций по их правовой форме.
+    Отбрасывает дубликаты и неподходящие варианты, затем возвращает самое длинное название или пустую строку.
+    """
     if not text or not text.strip():
         return ""
 

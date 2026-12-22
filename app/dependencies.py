@@ -8,6 +8,7 @@ password_hash = PasswordHash.recommended()
 
 
 def create_access_token(user: UserDatabase) -> str:
+    """Создаёт JWT с GUID пользователя и настроенным сроком действия, подписывая его алгоритмом HS256."""
     payload = {
         "sub": user.guid,
         "exp": datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=settings.jwt_expire_minutes),
@@ -16,4 +17,5 @@ def create_access_token(user: UserDatabase) -> str:
 
 
 def verify_password(password: str, hashed: str) -> bool:
+    """Проверяет, соответствует ли введённый пароль сохранённому хешу."""
     return password_hash.verify(password, hashed)

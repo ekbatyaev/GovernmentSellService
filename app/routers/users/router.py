@@ -23,6 +23,7 @@ users_router = APIRouter(prefix="/users", tags=["users"])
 @users_router.post("", response_model=ResponseModel, status_code=status.HTTP_201_CREATED,
                    dependencies=[Depends(require_admin)])
 async def call_put_user(user: User, db: AsyncSession = Depends(get_db)):
+    """Позволяет администратору создать пользователя и возвращает созданную запись с HTTP 201."""
     try:
         new_user = await put_user(db, user)
     except IntegrityError:
@@ -37,6 +38,7 @@ async def call_put_user(user: User, db: AsyncSession = Depends(get_db)):
                   status_code=status.HTTP_200_OK)
 async def call_get_user(guid: str, db: AsyncSession = Depends(get_db),
                         current_user: UserDatabase = Depends(get_current_user)):
+    """Возвращает данные пользователя по GUID владельцу учётной записи или администратору."""
     if guid != current_user.guid and current_user.role != "admin":
         raise HTTPException(status_code=403, detail="You are not allowed to see user info")
 
@@ -54,6 +56,7 @@ async def call_get_user(guid: str, db: AsyncSession = Depends(get_db),
                      status_code=status.HTTP_200_OK)
 async def call_delete_user(guid: str, db: AsyncSession = Depends(get_db),
                            current_user: UserDatabase = Depends(get_current_user)):
+    """Удаляет пользователя по GUID по запросу владельца учётной записи или администратора."""
     if guid != current_user.guid and current_user.role != "admin":
         raise HTTPException(status_code=403, detail="You are not allowed to see user info")
 
@@ -69,6 +72,10 @@ async def call_delete_user(guid: str, db: AsyncSession = Depends(get_db),
 @users_router.patch("/{guid}", response_model=ResponseModel, status_code=status.HTTP_200_OK)
 async def call_update_user(guid: str, updated_user: UpdateUser,
                            db: AsyncSession = Depends(get_db), current_user: UserDatabase = Depends(get_current_user)):
+    """
+    Позволяет владельцу или администратору частично обновить учётную запись.
+    Ограничивает изменение роли, email и пароля администратором и хеширует переданный пароль.
+    """
     if (guid != current_user.guid and current_user.role != "admin") or current_user.role == "guest":
         raise HTTPException(status_code=403, detail="You are not allowed to change user info")
 
@@ -93,6 +100,7 @@ async def call_update_user(guid: str, updated_user: UpdateUser,
 @users_router.post("/password_change", response_model=ResponseModel, status_code=status.HTTP_200_OK)
 async def call_change_password(change_pass_user: ChangePasswordUser, db: AsyncSession = Depends(get_db),
                                current_user: UserDatabase = Depends(get_current_user)):
+    """Проверяет текущий пароль авторизованного пользователя и сохраняет хеш нового пароля."""
     if not verify_password(change_pass_user.current_password, current_user.password):
         raise HTTPException(status_code=400, detail="Invalid current password")
 
@@ -109,6 +117,7 @@ async def call_change_password(change_pass_user: ChangePasswordUser, db: AsyncSe
 
 @users_router.post("/login", response_model=ResponseModel, status_code=status.HTTP_200_OK)
 async def call_login_user(form: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = Depends(get_db)):
+    """Проверяет email и пароль из формы входа и возвращает Bearer-токен или HTTP 401."""
     try:
         user_login: LoginUser = await login_user(db, form.username, form.password)
         if user_login.status == "invalid":
@@ -124,6 +133,10 @@ async def call_login_user(form: OAuth2PasswordRequestForm = Depends(), db: Async
 
 @users_router.post("/confirm", response_model=ResponseModel, status_code=status.HTTP_201_CREATED)
 async def call_confirm_user(confirm_email_user: ConfirmEmailUser, db: AsyncSession = Depends(get_db)):
+    """
+    Отправляет код подтверждения на незарегистрированный email и возвращает GUID кода.
+    Если адрес уже зарегистрирован, возвращает HTTP 409.
+    """
     try:
         users: list[User] = await search_users(db, FilterUser(email=str(confirm_email_user.email)))
         if users:
@@ -151,6 +164,10 @@ async def call_confirm_user(confirm_email_user: ConfirmEmailUser, db: AsyncSessi
 
 @users_router.post("/password_recover", response_model=ResponseModel, status_code=status.HTTP_201_CREATED)
 async def call_send_recover_code(confirm_email_user: ConfirmEmailUser, db: AsyncSession = Depends(get_db)):
+    """
+    Отправляет код восстановления пароля существующему пользователю без роли guest.
+    При успехе возвращает GUID кода.
+    """
     try:
         users: list[User] = await search_users(db, FilterUser(email=str(confirm_email_user.email)))
     except IntegrityError:
@@ -182,6 +199,7 @@ async def call_send_recover_code(confirm_email_user: ConfirmEmailUser, db: Async
                    status_code=status.HTTP_200_OK)
 async def call_recover_password(auth_code_guid: str, recover_pass_user: RecoverPasswordUser,
                                 db: AsyncSession = Depends(get_db)):
+    """Проверяет код восстановления для указанного email, удаляет использованный код и сохраняет хеш нового пароля."""
     try:
         users: list[User] = await search_users(db, FilterUser(email=str(recover_pass_user.email)))
     except IntegrityError:
@@ -225,6 +243,10 @@ async def call_recover_password(auth_code_guid: str, recover_pass_user: RecoverP
 
 @users_router.post("/register/{auth_code_guid}", response_model=ResponseModel, status_code=status.HTTP_201_CREATED)
 async def call_register_user(auth_code_guid: str, register_user: RegisterUser, db: AsyncSession = Depends(get_db)):
+    """
+    Проверяет и удаляет код подтверждения, затем создаёт пользователя с хешированным паролем.
+    Для адресов @systeme.ru назначает роль user, для остальных — guest и отправляет администратору запрос на одобрение.
+    """
     try:
         auth_code_confirm_status = await check_auth_code(db, auth_code_guid,
                                                          register_user.code, str(register_user.email))
@@ -289,6 +311,10 @@ async def call_register_user(auth_code_guid: str, register_user: RegisterUser, d
 
 @users_router.post("/approve/{guid}", status_code=status.HTTP_200_OK, dependencies=[Depends(require_admin)])
 async def call_approve_user(guid: str, approve_data: ApproveUser, db: AsyncSession = Depends(get_db)):
+    """
+    Позволяет администратору подтвердить регистрацию по GUID,
+    обновляет переданные поля и уведомляет пользователя по почте.
+    """
     try:
         user: User | None = await get_user(db, guid)
         if user is None:

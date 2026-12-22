@@ -1,6 +1,6 @@
 import re
 from app.backend.parsers.filters.functions import matches, normalize
-from app.backend.parsers.filters.models import OemFilter
+from app.backend.parsers.filters.schemas import OemFilter
 # Фильтры в формате регулярных выражений
 
 # ------------------------------------------------------------
@@ -298,7 +298,8 @@ EXCLUDE_SOFT_PATTERNS_OEM = [re.compile(p, re.IGNORECASE) for p in FILTERS_EXCLU
 
 def request_filters_oem(work_name: str) -> OemFilter:
     """
-    Возвращает словарь с решением и сработавшими группами.
+    Проверяет название закупки по правилам включения и исключения OEM с учётом их приоритета.
+    Возвращает решение, причину и совпавшие шаблоны по группам.
     """
     text = normalize(work_name)
 

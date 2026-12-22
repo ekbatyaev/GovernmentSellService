@@ -10,8 +10,7 @@ from app.settings import logger
 
 
 def _build_analysis_workbook(rows, analysis_path) -> None:
-    """Синхронная сборка Excel-файла (была телом create_analysis).
-    Вызывается через asyncio.to_thread, чтобы не блокировать event loop."""
+    """Сортирует закупки по убыванию даты публикации и сохраняет до 50 000 строк в оформленный Excel-файл."""
 
     rows.sort(
         key=lambda r: r["Дата публикации"] or datetime.min,
@@ -79,6 +78,7 @@ def _build_analysis_workbook(rows, analysis_path) -> None:
 
 
 async def create_analysis(rows, analysis_path):
+    """Создаёт Excel-отчёт в отдельном потоке и записывает ошибки сборки в журнал."""
     try:
         await asyncio.to_thread(_build_analysis_workbook, rows, analysis_path)
     except Exception:
@@ -88,6 +88,11 @@ async def create_analysis(rows, analysis_path):
 async def send_analysis(date_of_processing_notices: date, rows: list, emails: list, created: int,
                         updated: int, skipped: int, extra_rows: list = None,
                         path_name_extra="all_purchases.xlsx") -> None:
+    """
+    Рассылает сводку по созданным, обновлённым и пропущенным закупкам за день.
+    Прикладывает Excel-отчёты, если были созданы или обновлены записи, и удаляет файлы после рассылки.
+    При нулевых счётчиках пропускает рассылку.
+    """
     date_str = date_of_processing_notices.strftime('%d.%m.%Y')
 
     logger.info(f"""При обработке закупок за {date_str}\n

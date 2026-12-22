@@ -1,7 +1,7 @@
 import re
 from app.backend.parsers.filters.functions import matches, normalize
 from app.schemas.purchase import Lot, Item
-from app.backend.parsers.filters.models import ItmFilter
+from app.backend.parsers.filters.schemas import ItmFilter
 
 # Фильтры для ITCLG сектора
 
@@ -173,8 +173,8 @@ FILTERS_WORK_PATTERNS_ITRAA = [re.compile(p, re.IGNORECASE) for p in FILTERS_WOR
 
 def request_filters_itraa(text: str, lots: list) -> ItmFilter:
     """
-    Возвращает True, если закупка проходит любой из фильтров,
-    возвращая при этом номер категории.
+    Проверяет закупку на признаки категории ITRAA, включая стойки, распределение питания и организацию кабелей.
+    Учитывает текстовые совпадения и коды ОКПД2, возвращает результат с причиной.
     """
 
     has_component = matches(COMPONENT_PATTERNS_ITRAA, text)
@@ -277,8 +277,8 @@ FILTERS_WORK_PATTERNS_ITDIG = [re.compile(p, re.IGNORECASE) for p in FILTERS_WOR
 
 def request_filters_itdig(text: str, lots: list) -> ItmFilter:
     """
-    Возвращает True, если закупка проходит любой из фильтров,
-    возвращая при этом номер категории.
+    Проверяет закупку на признаки категории ITDIG, включая мониторинг ЦОД, аккумуляторов и контроль доступа.
+    Учитывает текстовые совпадения и коды ОКПД2, возвращает результат с причиной.
     """
 
     has_component = matches(COMPONENT_PATTERNS_ITDIG, text)
@@ -377,8 +377,8 @@ FILTERS_WORK_PATTERNS_IT3PH = [re.compile(p, re.IGNORECASE) for p in FILTERS_WOR
 
 def request_filters_it3ph(text: str, lots: list) -> ItmFilter:
     """
-    Возвращает True, если закупка проходит любой из фильтров,
-    возвращая при этом номер категории.
+    Проверяет закупку на признаки категории IT3PH по упоминаниям ИБП, батарей, комплектующих, брендов и кодам ОКПД2.
+    Возвращает результат с причиной.
     """
 
     has_component = matches(COMPONENT_PATTERNS_IT3PH, text)
@@ -418,6 +418,7 @@ def request_filters_it3ph(text: str, lots: list) -> ItmFilter:
 # Функция поиска совпадений okpd2
 
 def has_okpd2_match(lots: list[Lot], target_codes: set):
+    """Проверяет, входит ли код ОКПД2 хотя бы одной позиции лота в набор целевых кодов."""
     for lot in lots:
         for item in lot.items:
             if item.okpd2_code in target_codes:
@@ -427,8 +428,8 @@ def has_okpd2_match(lots: list[Lot], target_codes: set):
 
 def request_filters_itm(work_name: str, lots: list[Lot]) -> ItmFilter:
     """
-    Возвращает True, если закупка проходит любой из фильтров,
-    возвращая при этом номер категории.
+    Проверяет закупку на признаки категории ITCLG по тексту и кодам ОКПД2 позиций.
+    Возвращает результат с причиной и списками сработавших шаблонов.
     """
     text = normalize(work_name)
 

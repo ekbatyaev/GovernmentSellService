@@ -152,9 +152,8 @@ _client_lock = asyncio.Lock()
 
 async def get_client() -> httpx.AsyncClient:
     """
-    Отдельный клиент под zakupki.gov.ru. Специально НЕ переиспользуем общий
-    settings.async_client: он ходит в Yandex Cloud, а общие дефолтные заголовки
-    между двумя разными апстримами — это утечка заголовков в обе стороны.
+    Возвращает общий асинхронный HTTP-клиент для zakupki.gov.ru.
+    Под блокировкой создаёт клиент при первом вызове или если прежний закрыт.
     """
     global _client
     if _client is None or _client.is_closed:

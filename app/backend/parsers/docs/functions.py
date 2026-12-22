@@ -8,16 +8,19 @@ import hashlib
 
 
 def ensure_dir(path: str | Path) -> Path:
+    """Создаёт каталог и недостающие родительские каталоги, затем возвращает путь как Path."""
     path = Path(path)
     path.mkdir(parents=True, exist_ok=True)
     return path
 
 
 def format_log_kv(**kwargs) -> str:
+    """Форматирует поля журнала как пары ключ=значение через « | », пропуская значения None."""
     return " | ".join(f"{k}={v}" for k, v in kwargs.items() if v is not None)
 
 
 def stable_id(value: str, length: int | None = None) -> str:
+    """Возвращает шестнадцатеричный MD5-хеш строки, при необходимости обрезанный до заданной длины."""
     stable_id = hashlib.md5(value.encode("utf-8", errors="ignore")).hexdigest()
     if length:
         return stable_id[:length]
@@ -25,6 +28,10 @@ def stable_id(value: str, length: int | None = None) -> str:
 
 
 def safe_filename(name: str) -> str:
+    """
+    Извлекает имя файла из пути и заменяет недопустимые символы.
+    Если имя превышает лимит в байтах UTF-8, сокращает его, сохраняя расширение и добавляя короткий хеш.
+    """
     basename = (name or "").strip().replace("\x00", "")
     basename = basename.replace("\\", "/").rsplit("/", 1)[-1]
     basename = re.sub(r'[<>:"|?*]+', "_", basename).rstrip(" .")
@@ -49,6 +56,11 @@ def safe_filename(name: str) -> str:
 
 
 def guess_extension_from_magic(data: bytes, original_name: str = "") -> Optional[str]:
+    """
+    Определяет расширение PDF, RAR или ZIP по начальным байтам файла.
+    Для ZIP уточняет офисный формат по MIME-маркеру ODF или исходному имени,
+    а для неизвестной сигнатуры возвращает None.
+    """
     name = (original_name or "").lower()
 
     if data.startswith(b"%PDF"):

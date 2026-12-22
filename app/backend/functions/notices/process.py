@@ -17,6 +17,10 @@ async def _process_purchases_for_region(
     record_semaphore: asyncio.Semaphore,
     attempts: int = 3
 ) -> None:
+    """
+    Запрашивает архивы извещений по 223-ФЗ за заданную дату и регион, повторяя запрос при ошибках.
+    Запускает обработку полученных архивов с ограничением параллелизма.
+    """
     result_purchases = {}
 
     for attempt in range(1, attempts + 1):
@@ -40,6 +44,7 @@ async def _process_purchases_for_region(
     archive_urls_purchases = result_purchases.get("archive_urls", [])
 
     async def _handle_archive(archive_url: str) -> None:
+        """Скачивает архив извещений, разбирает его с выбранным фильтром и сохраняет подходящие записи."""
         async with archive_semaphore:
             try:
                 zip_path_purchases = await download_archive_from_result(archive_url)
@@ -80,6 +85,10 @@ async def _process_protocols_for_region(
     record_semaphore: asyncio.Semaphore,
     attempts: int = 3
 ) -> None:
+    """
+    Запрашивает архивы протоколов по 223-ФЗ за заданную дату и регион, повторяя запрос при ошибках.
+    Запускает обработку полученных архивов с ограничением параллелизма.
+    """
     result_protocols = {}
 
     for attempt in range(1, attempts + 1):
@@ -103,6 +112,7 @@ async def _process_protocols_for_region(
     archive_urls_protocols = result_protocols.get("archive_urls", [])
 
     async def _handle_archive(archive_url: str) -> None:
+        """Скачивает архив протоколов, разбирает его с выбранным фильтром и сохраняет подходящие записи."""
         async with archive_semaphore:
             try:
                 zip_path_protocols = await download_archive_from_result(archive_url)
@@ -131,6 +141,10 @@ async def _process_protocols_for_region(
 
 
 async def process_day(date_str: str, filter_number=0) -> dict:
+    """
+    Обрабатывает извещения и протоколы за один день по всем настроенным регионам.
+    Возвращает регистрационные номера созданных, обновлённых и пропущенных записей по типам фильтров и регионам.
+    """
     logger.info("Pipeline: обработка даты %s", date_str)
 
     registration_numbers_dict_per_day = {}
@@ -145,6 +159,7 @@ async def process_day(date_str: str, filter_number=0) -> dict:
     record_semaphore = asyncio.Semaphore(settings.record_concurrency)
 
     async def _process_region(region) -> None:
+        """Параллельно запускает обработку извещений и протоколов для одного региона."""
         async with region_semaphore:
             try:
                 await asyncio.gather(
@@ -166,6 +181,7 @@ async def process_day(date_str: str, filter_number=0) -> dict:
 
 
 async def process_period(date_from: datetime, date_to: datetime, filter_number: int):
+    """Последовательно обрабатывает дни от date_from включительно до date_to исключительно с выбранным фильтром."""
     logger.info(
         "Processing period of time from %s to %s have started",
         date_from.strftime("%Y-%m-%d"),
