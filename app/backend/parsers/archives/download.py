@@ -1,6 +1,7 @@
 import asyncio
 import os
 import uuid
+import zipfile
 from urllib.parse import urlparse, parse_qs
 import aiofiles
 import httpx
@@ -86,8 +87,28 @@ async def download_archive_from_result(
     async with _download_semaphore:
         try:
             logger.debug("Скачивание архива {}".format(out_file))
-            await _stream_download(url, req_params, headers, path)
-            logger.debug("Архив сохранён: {}".format(path))
+            await _stream_download(
+                url,
+                req_params,
+                headers,
+                path
+            )
+
+            is_valid_archive = await asyncio.to_thread(
+                zipfile.is_zipfile,
+                path
+            )
+
+            if not is_valid_archive:
+                os.remove(path)
+
+                logger.error(
+                    f"Полученный файл не является ZIP-архивом: "
+                    f"{archive_url}"
+                )
+                return None
+
+            logger.debug(f"Архив сохранён: {path}")
             return path
 
         except _NotFound:
@@ -98,12 +119,19 @@ async def download_archive_from_result(
             return None
 
         except httpx.HTTPStatusError as e:
-            # Сюда попадают только НЕретраящиеся статусы (не 429/5xx) — see _is_retryable_http_error.
-            logger.error(
-                "HTTP ошибка {}, повторять бессмысленно: {}".format(
-                    e.response.status_code,
-                    e)
-            )
+            status = e.response.status_code
+
+            if is_retryable_http_error(e):
+                logger.error(
+                    f"HTTP ошибка {status}. "
+                    f"Все попытки скачивания исчерпаны: {e}"
+                )
+            else:
+                logger.error(
+                    f"HTTP ошибка {status}. "
+                    f"Повтор запроса не предусмотрен: {e}"
+                )
+
             return None
 
         except httpx.RequestError as e:

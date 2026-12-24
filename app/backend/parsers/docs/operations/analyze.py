@@ -67,21 +67,46 @@ async def analyze_file_and_merge_results(
         converted_map, lo_tmp = await convert_legacy_batch(files, task_id)
         try:
 
-            results: list[ExtractInfo] = await asyncio.gather(*(
-                extract_one(
-                    f,
-                    task_id,
-                    full_text=classify_document(f.name, protocol_mode, filter_type) in FULL_TEXT_TASKS,
-                    converted_legacy=converted_map.get(f),
+            results: list[ExtractInfo | BaseException] = (
+                await asyncio.gather(
+                    *(
+                        extract_one(
+                            f,
+                            task_id,
+                            full_text=classify_document(
+                                f.name, protocol_mode, filter_type
+                            ) in FULL_TEXT_TASKS,
+                            converted_legacy=converted_map.get(f),
+                        )
+                        for f in files
+                    ),
+                    return_exceptions=True,
                 )
-                for f in files
-            ))
+            )
 
             pending: List[Tuple[str, str]] = []
             seen_in_batch = set()
 
-            for result in results:
+            for file, result in zip(files, results):
                 stats.total += 1
+
+                if isinstance(result, asyncio.CancelledError):
+                    raise result
+
+                if isinstance(result, Exception):
+                    stats.failed += 1
+
+                    logger.error(
+                        "EXTRACT FILE ERROR | {}".format(
+                            format_log_kv(
+                                task_id=task_id,
+                                filename=file.name,
+                                error_type=type(result).__name__,
+                                error=str(result),
+                            )
+                        )
+                    )
+                    continue
 
                 if result.skipped:
                     stats.skipped += 1

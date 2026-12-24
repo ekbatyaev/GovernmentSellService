@@ -34,7 +34,22 @@ async def compute_fields(
         task = classify_document(filename, protocol_mode, filter_type)
 
         if task == TASK_PROTOCOL:
-            return await _run_llm(PROTOCOL_EXTRACTORS[filter_type], text) or {}
+            result = await _run_llm(
+                PROTOCOL_EXTRACTORS[filter_type],
+                text
+            )
+
+            if result is None:
+                return {}
+
+            if not isinstance(result, dict):
+                raise TypeError(
+                    f"Некорректный тип ответа LLM: "
+                    f"{type(result).__name__}. "
+                    f"Ожидался dict."
+                )
+
+            return result
 
         if task == TASK_DESIGNER and is_working_documentation_title_page(text):
             designer = extract_designer_from_title_text(text)

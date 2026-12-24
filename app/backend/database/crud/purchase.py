@@ -58,10 +58,10 @@ async def search_purchases(db: AsyncSession, filters: FilterNotice) -> list[Noti
     if filters.region_numbers:
         query = query.where(NoticeDatabase.region_number.in_(filters.region_numbers))
 
-    if filters.initial_sum_from:
+    if filters.initial_sum_from is not None:
         query = query.where(NoticeDatabase.initial_sum >= filters.initial_sum_from)
 
-    if filters.initial_sum_to:
+    if filters.initial_sum_to is not None:
         query = query.where(NoticeDatabase.initial_sum <= filters.initial_sum_to)
 
     if filters.publication_datetime_from:

@@ -6,7 +6,9 @@ from pathlib import Path
 FULL_TEXT_TASKS = {TASK_PROTOCOL, TASK_TZ_MARKERS}
 
 TZ_FILENAME_RE = re.compile(
-    r"(тз|техзадан[а-яё]{1,2}|техническ[а-яё]{1,2}[_\-\s]+задан[а-яё]{1,2})",
+    r"(?<![а-яёa-z0-9])тз(?![а-яёa-z0-9])"
+    r"|техзадан[а-яё]{1,3}"
+    r"|техническ[а-яё]{1,3}[_\-\s]+задан[а-яё]{1,3}",
     re.IGNORECASE,
 )
 

@@ -99,9 +99,9 @@ class LLMClient:
                 try:
                     response = await async_http_client.responses.create(
                         model=f"{self.model_name}",
-                        instructions=system_prompt,
+                        instructions=system_prompt if system_prompt is not None else self.system_prompt,
                         max_output_tokens=self.max_tokens,
-                        temperature=temperature or self.temperature,
+                        temperature=temperature if temperature is not None else self.temperature,
                         input=[
                             {
                                 "role": "user",

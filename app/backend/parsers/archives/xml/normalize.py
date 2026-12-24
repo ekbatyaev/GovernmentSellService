@@ -139,7 +139,7 @@ def normalize_purchase(data: dict, file_name: str) -> NoticeParser:
         lot = lot or {}
         lot_data = (lot.get("lotData") or {}) if isinstance(lot, dict) else {}
 
-        initial_sum_val = _normalize_contract_sum(lot_data.get("initialSum") or lot_data.get("maxContractPrice)"))
+        initial_sum_val = _normalize_contract_sum(lot_data.get("initialSum") or lot_data.get("maxContractPrice"))
 
         Items: list[Item] = []
 

@@ -5,7 +5,7 @@ from app.schemas.purchase import Notice, Document
 
 class ParseSoapResponse(BaseModel):
     code: int | None = None
-    archive_urls: list = Field(default_factory=list)
+    archive_urls: list[str] = Field(default_factory=list)
     message: str | None = None
 
 

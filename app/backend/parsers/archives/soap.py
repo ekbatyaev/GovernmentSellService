@@ -32,22 +32,76 @@ class RateLimitExceeded(ServiceError):
     """Превышен лимит запросов к сервису (код 13)."""
 
 
+def _get_xml_field(data: dict | None, name: str):
+    """Возвращает XML-элемент независимо от префикса пространства имён."""
+    if not isinstance(data, dict):
+        return None
+
+    for key, value in data.items():
+        if key.rsplit(":", 1)[-1] == name:
+            return value
+
+    return None
+
+
 def parse_soap_response(xml_text: str) -> ParseSoapResponse:
-    """Извлекает из SOAP-ответа список ссылок на архивы и сведения об ошибке сервиса."""
-    data = xmltodict.parse(xml_text)
-    main_info_body = data.get("soap:Envelope", {}).get("soap:Body", {}).get(
-        "ns2:getDocsByOrgRegionResponse", {}
+    """
+    Разбирает SOAP-ответ, отделяя корректные данные
+    от ошибок сервиса и некорректных форматов.
+    """
+    data = xmltodict.parse(
+        xml_text,
+        process_namespaces=True
     )
 
-    data_info = main_info_body.get("dataInfo") or {}
-    archive_urls = data_info.get("archiveUrl") or []
+    envelope = _get_xml_field(data, "Envelope")
+    body = _get_xml_field(envelope, "Body")
 
-    error_info = data_info.get("errorInfo") or {}
+    if not isinstance(body, dict):
+        raise ValueError("Некорректная структура SOAP-ответа")
+
+    fault = _get_xml_field(body, "Fault")
+
+    if fault is not None:
+        raise ServiceError(
+            code=_get_xml_field(fault, "faultcode"),
+            message=_get_xml_field(fault, "faultstring")
+        )
+
+    main_info = _get_xml_field(
+        body,
+        "getDocsByOrgRegionResponse"
+    )
+
+    if not isinstance(main_info, dict):
+        raise ValueError(
+            "Отсутствует getDocsByOrgRegionResponse"
+        )
+
+    data_info = _get_xml_field(main_info, "dataInfo") or {}
+
+    if not isinstance(data_info, dict):
+        raise ValueError("Некорректный формат dataInfo")
+
+    archive_urls = _get_xml_field(
+        data_info, "archiveUrl"
+    ) or []
+
+    error_info = _get_xml_field(
+        data_info, "errorInfo"
+    ) or {}
+
+    if not isinstance(error_info, dict):
+        raise ValueError("Некорректный формат errorInfo")
 
     if isinstance(archive_urls, str):
         archive_urls = [archive_urls]
 
-    return ParseSoapResponse(archive_urls=archive_urls, **error_info)
+    return ParseSoapResponse(
+        archive_urls=archive_urls,
+        code=_get_xml_field(error_info, "code"),
+        message=_get_xml_field(error_info, "message")
+    )
 
 
 @retry(
@@ -133,12 +187,23 @@ xmlns:ws="http://zakupki.gov.ru/fz44/get-docs-ip/ws">
         try:
             soap_post_response = await soap_post(envelope)
             break
+
         except RateLimitExceeded as e:
-            logger.warning(
-                f"Превышен лимит запросов, ждём {settings.download_timeout} с, попытка №{attempt}"
-                f"Ошибка: {e}"
-            )
-            await asyncio.sleep(settings.download_timeout)
+            if attempt < attempts:
+                logger.warning(
+                    f"Превышен лимит запросов. "
+                    f"Ожидание {settings.download_timeout} с. "
+                    f"Попытка {attempt}/{attempts}. Ошибка: {e}"
+                )
+
+                await asyncio.sleep(settings.download_timeout)
+
+            else:
+                logger.error(
+                    f"Лимит запросов превышен. "
+                    f"Все {attempts} попыток исчерпаны: {e}"
+                )
+
         except ServiceError as e:
             logger.error(
                 f"Ошибка: {e}, попытка №{attempt}"

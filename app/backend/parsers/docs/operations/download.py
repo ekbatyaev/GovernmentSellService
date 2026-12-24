@@ -223,6 +223,29 @@ async def download_file(
                 "Получен HTML вместо запрошенного документа"
             )
 
+        # Проверяем JSON вместо ожидаемого документа
+        is_json_response = (
+            content_type == "application/json"
+            or content_type.endswith("+json")
+        )
+
+        if is_json_response and path.suffix.lower() != ".json":
+            logger.warning(
+                "DOWNLOAD JSON RESPONSE | {}".format(
+                    format_log_kv(
+                        task_id=task_id,
+                        url=url,
+                        filename=path.name,
+                        content_type=content_type,
+                        size_bytes=written,
+                    )
+                )
+            )
+
+            raise InvalidDownloadContentError(
+                "Получен JSON вместо запрошенного документа"
+            )
+
         # Определяем настоящее расширение файла
         magic_ext = guess_extension_from_magic(
             head, path.name
