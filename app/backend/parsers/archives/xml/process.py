@@ -32,7 +32,7 @@ async def _query_search_purchases(**kwargs) -> Notice | None:
 
     # Для новых закупок пустой результат — нормальная ситуация
     if not purchases:
-        logger.info(
+        logger.debug(
             f"Заявка под регистрационным номером: {kwargs.get("registration_number")} "
             f"и фильтрами: {kwargs} не найдена.")
         return None
@@ -90,10 +90,10 @@ async def process_protocol_entry(
 
         for (filter_type, filter_type_name), purchase in zip(candidates, purchases):
             if not purchase:
-                logger.info(
-                    "Протокол прошёл фильтр, но закупка не найдена в БД | reg=%s | filter=%s",
-                    Protocol.registration_number,
-                    filter_type_name,
+                logger.debug(
+                    "Протокол прошёл фильтр, но закупка не найдена в БД | reg={} | filter={}".format(
+                        Protocol.registration_number,
+                        filter_type_name)
                 )
                 continue
 
@@ -122,7 +122,7 @@ async def process_protocol_entry(
             entries.append(ProtocolDeepCopy)
 
     except Exception as e:
-        logger.exception("Ошибка в файле %s: %s", file_name, e)
+        logger.exception("Ошибка в файле {}: {}".format(file_name, e))
 
     return entries
 
@@ -213,6 +213,6 @@ async def process_purchase_entry(
             entries.append(PurchaseDeepCopy)
 
     except Exception as e:
-        logger.exception("Ошибка в файле %s: %s", file_name, e)
+        logger.exception("Ошибка в файле {}: {}".format(file_name, e))
 
     return entries

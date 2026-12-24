@@ -45,9 +45,9 @@ async def process_one_attached_file_and_merge(
             task_id = stable_id(source_url, 8)
 
             work_dir = ensure_dir(tmp_dir / f"{safe_filename(source_name)}_{stable_id(source_url)}")
-            logger.info(
-                "ATTACHED START | %s",
-                format_log_kv(task_id=task_id, group_type=item.group_type, source_name=source_name),
+            logger.debug(
+                "ATTACHED START | {}".format(
+                    format_log_kv(task_id=task_id, group_type=item.group_type, source_name=source_name))
             )
 
             target = await download_file(
@@ -64,9 +64,9 @@ async def process_one_attached_file_and_merge(
             task_id = stable_id(source_url, 8)
 
             work_dir = ensure_dir(tmp_dir / f"{safe_filename(base)}_{stable_id(source_url)}")
-            logger.info(
-                "ATTACHED START | %s",
-                format_log_kv(task_id=task_id, group_type=item.group_type, base=base, parts=len(parts)),
+            logger.debug(
+                "ATTACHED START | {}".format(
+                    format_log_kv(task_id=task_id, group_type=item.group_type, base=base, parts=len(parts)))
             )
 
             target = await download_multipart_rar(parts, work_dir, task_id=task_id)
@@ -78,12 +78,12 @@ async def process_one_attached_file_and_merge(
             target, accumulator, documents_accumulator, protocol_mode, filter_type, task_id=task_id
         )
 
-        logger.info(
-            "ATTACHED DONE | %s",
-            format_log_kv(
-                task_id=task_id, group_type=item.group_type,
-                elapsed=f"{time.perf_counter() - started:.3f}s", **stats.model_dump(),
-            ),
+        logger.debug(
+            "ATTACHED DONE | {}".format(
+                format_log_kv(
+                    task_id=task_id, group_type=item.group_type,
+                    elapsed=f"{time.perf_counter() - started:.3f}s", **stats.model_dump(),
+                ))
         )
         result = ProcessStats(source_url=source_url, stats=stats)
 
@@ -121,14 +121,14 @@ async def process_attached_files_and_merge(
     documents_accumulator = init_documents_accumulator(documents_list_old)
 
     if not attached_files:
-        logger.info("ATTACHED BATCH SKIP | reason=no_attached_files")
+        logger.debug("ATTACHED BATCH SKIP | reason=no_attached_files")
         return (
             finalize_result_accumulator(accumulator),
             finalize_documents_accumulator(documents_accumulator),
         )
 
     grouped_items: list[GroupFileAnalysis] = accumulate_attached_files(attached_files)
-    logger.info("ATTACHED BATCH START | %s", format_log_kv(groups=len(grouped_items), tmp_dir=tmp_dir))
+    logger.debug("ATTACHED BATCH START | {}".format(format_log_kv(groups=len(grouped_items), tmp_dir=tmp_dir)))
     batch_started = time.perf_counter()
 
     # Группы верхнего уровня — последовательно: порядок слияния в аккумулятор
@@ -139,26 +139,26 @@ async def process_attached_files_and_merge(
             item, tmp_dir, accumulator, documents_accumulator, protocol_mode, filter_type
         )
         if not process_stats.error:
-            logger.info(
-                "ATTACHED BATCH ITEM DONE SUCCESSFULLY| %s",
-                format_log_kv(
-                    index=idx, total=len(grouped_items), group_type=item.group_type,
-                    elapsed=f"{time.perf_counter() - item_started:.3f}s",
-                ),
+            logger.debug(
+                "ATTACHED BATCH ITEM DONE SUCCESSFULLY| {}".format(
+                    format_log_kv(
+                        index=idx, total=len(grouped_items), group_type=item.group_type,
+                        elapsed=f"{time.perf_counter() - item_started:.3f}s",
+                    ))
             )
         else:
             logger.warning(
-                "ATTACHED BATCH ITEM DONE WITH ERROR| %s",
-                format_log_kv(
-                    index=idx, total=len(grouped_items), group_type=item.group_type,
-                    elapsed=f"{time.perf_counter() - item_started:.3f}s",
-                ),
+                "ATTACHED BATCH ITEM DONE WITH ERROR| {}".format(
+                    format_log_kv(
+                        index=idx, total=len(grouped_items), group_type=item.group_type,
+                        elapsed=f"{time.perf_counter() - item_started:.3f}s",
+                    ))
             )
             logger.warning(f"ERROR: {process_stats.error}")
 
-    logger.info(
-        "ATTACHED BATCH DONE | %s",
-        format_log_kv(groups=len(grouped_items), elapsed=f"{time.perf_counter() - batch_started:.3f}s"),
+    logger.debug(
+        "ATTACHED BATCH DONE | {}".format(
+            format_log_kv(groups=len(grouped_items), elapsed=f"{time.perf_counter() - batch_started:.3f}s"))
     )
 
     result = finalize_result_accumulator(accumulator)

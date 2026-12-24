@@ -27,13 +27,10 @@ def normalize_protocol(data: dict, file_name: str) -> NoticeParser:
     purchase_info = protocol.get("purchaseInfo", {}) or {}
     lots_protocol_info = (protocol.get("lotApplicationsList") or {}).get("protocolLotApplications") or {}
 
-    result = {}
-
-    result["registration_number"] = purchase_info.get("purchaseNoticeNumber")
-    result["name"] = purchase_info.get("name")
-    result["publication_datetime"] = protocol.get("publicationDateTime")
-    result["submission_start_datetime"] = protocol.get("procedureDate", "")
-    result["submission_close_datetime"] = protocol.get("procedureDate", "")
+    result = {"registration_number": purchase_info.get("purchaseNoticeNumber"), "name": purchase_info.get("name"),
+              "publication_datetime": protocol.get("publicationDateTime"),
+              "submission_start_datetime": protocol.get("procedureDate", ""),
+              "submission_close_datetime": protocol.get("procedureDate", "")}
 
     customer = (protocol.get("customer") or {}).get("mainInfo") or {}
     result["customer"] = Customer(**{
@@ -95,10 +92,8 @@ def normalize_purchase(data: dict, file_name: str) -> NoticeParser:
     notice = item.get("purchaseNoticeData", {}) or {}
     documentation_delivery = notice.get("documentationDelivery", {}) or {}
 
-    result = {}
-    result["registration_number"] = notice.get("registrationNumber")
-    result["name"] = notice.get("name")
-    result["publication_datetime"] = notice.get("publicationDateTime")
+    result = {"registration_number": notice.get("registrationNumber"), "name": notice.get("name"),
+              "publication_datetime": notice.get("publicationDateTime")}
 
     submission_start = notice.get("applSubmisionStartDate")
     result["submission_start_datetime"] = (

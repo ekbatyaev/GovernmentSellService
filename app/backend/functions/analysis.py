@@ -82,7 +82,7 @@ async def create_analysis(rows, analysis_path):
     try:
         await asyncio.to_thread(_build_analysis_workbook, rows, analysis_path)
     except Exception:
-        logger.exception("Pipeline: ошибка при создании анализа | path=%s", analysis_path)
+        logger.exception("Pipeline: ошибка при создании анализа | path={}".format(analysis_path))
 
 
 async def send_analysis(date_of_processing_notices: date, rows: list, emails: list, created: int,
@@ -142,7 +142,7 @@ async def send_analysis(date_of_processing_notices: date, rows: list, emails: li
                     attachments=attachments if (created or updated) else None,
                 )
             except Exception:
-                logger.exception("Pipeline: не удалось отправить письмо на %s", email)
+                logger.exception("Pipeline: не удалось отправить письмо на {}".format(email))
 
     finally:
         for path in attachments:

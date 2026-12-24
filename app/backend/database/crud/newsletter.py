@@ -1,7 +1,7 @@
 import secrets
 import uuid
 from sqlalchemy.exc import IntegrityError
-from app.schemas.newsletter import NewsLetter, UpdateNewsLetter
+from app.schemas.newsletter import UpdateNewsLetter
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.backend.database.models import NewsLetterDatabase
 from sqlalchemy import select

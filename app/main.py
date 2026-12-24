@@ -35,9 +35,11 @@ async def lifespan(app: FastAPI):
     scheduler = None
 
     try:
-        logger.info("Инициализация приложения...")
+        logger.info("Инициализация приложения")
 
         await init_db()
+
+        logger.info("Инициализация планировщика")
 
         scheduler = await create_scheduler()
 
@@ -54,13 +56,12 @@ async def lifespan(app: FastAPI):
         for uvicorn_logger_name in ("uvicorn.error", "uvicorn.access"):
             logging.getLogger(uvicorn_logger_name).addHandler(file_handler)
 
-        logger.info("Startup complete (database + scheduler)")
+        logger.info("Запуск системы завершен (database + scheduler)")
 
         yield
 
     except Exception as exc:
-        logger.error("Фатальная ошибка инициализации: %s", exc)
-        logger.debug(traceback.format_exc())
+        logger.error(f"Фатальная ошибка инициализации: {exc}\nTraceback: {traceback.format_exc()}")
         raise RuntimeError("Application initialization failed") from exc
     finally:
         if scheduler:

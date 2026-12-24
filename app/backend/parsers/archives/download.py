@@ -75,7 +75,7 @@ async def download_archive_from_result(
             req_params = {"docRequestUid": doc_request_uid, "compoundUid": compound_uid}
 
         except Exception:
-            logger.exception("Не удалось скачать архив по ссылке %s", archive_url)
+            logger.exception("Не удалось скачать архив по ссылке {}".format(archive_url))
             return None
 
     if not out_file:
@@ -85,31 +85,31 @@ async def download_archive_from_result(
 
     async with _download_semaphore:
         try:
-            logger.info("Скачивание архива %s", out_file)
+            logger.debug("Скачивание архива {}".format(out_file))
             await _stream_download(url, req_params, headers, path)
-            logger.info("Архив сохранён: %s", path)
+            logger.debug("Архив сохранён: {}".format(path))
             return path
 
         except _NotFound:
             logger.warning(
-                "Архив не найден (404): %s, пропускаем",
-                archive_url or f"{url}?{req_params}",
+                "Архив не найден (404): {}, пропускаем".format(
+                    archive_url or f"{url}?{req_params}")
             )
             return None
 
         except httpx.HTTPStatusError as e:
             # Сюда попадают только НЕретраящиеся статусы (не 429/5xx) — see _is_retryable_http_error.
             logger.error(
-                "HTTP ошибка %d, повторять бессмысленно: %s",
-                e.response.status_code,
-                e,
+                "HTTP ошибка {}, повторять бессмысленно: {}".format(
+                    e.response.status_code,
+                    e)
             )
             return None
 
         except httpx.RequestError as e:
-            logger.error("Сетевая ошибка после всех попыток: %s", e)
+            logger.error("Сетевая ошибка после всех попыток: {}".format(e))
             return None
 
         except Exception:
-            logger.exception("Неожиданная ошибка при скачивании %s", out_file)
+            logger.exception("Неожиданная ошибка при скачивании {}".format(out_file))
             return None

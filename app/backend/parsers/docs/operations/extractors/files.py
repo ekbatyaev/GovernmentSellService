@@ -53,21 +53,21 @@ async def _ocr_pdf_page(path: Path, page_index: int = 0, task_id: str | None = N
         result = await extract_bytes(png, "image/png", config=OCR_CONFIG)
         text = (result.content or "").strip()
 
-        logger.info(
-            "PDF TITLE OCR DONE | %s",
-            format_log_kv(
-                task_id=task_id,
-                path=path.name,
-                text_len=len(text),
-                elapsed=f"{time.perf_counter() - started:.3f}s",
-            ),
+        logger.debug(
+            "PDF TITLE OCR DONE | {}".format(
+                format_log_kv(
+                    task_id=task_id,
+                    path=path.name,
+                    text_len=len(text),
+                    elapsed=f"{time.perf_counter() - started:.3f}s"
+                ))
         )
         return text
 
     except Exception as e:
         logger.warning(
-            "PDF TITLE OCR ERROR | %s",
-            format_log_kv(task_id=task_id, path=path.name, error=str(e)),
+            "PDF TITLE OCR ERROR | {}".format(
+                format_log_kv(task_id=task_id, path=path.name, error=str(e)))
         )
         return ""
 
@@ -85,9 +85,9 @@ async def _extract_pdf_title_text(path: Path, task_id: str | None = None) -> str
     if len(text) >= PDF_TITLE_PAGE_MIN_TEXT_CHARS:
         return text
 
-    logger.info(
-        "PDF TITLE TEXT_LAYER SHORT | %s",
-        format_log_kv(task_id=task_id, path=path.name, text_len=len(text)),
+    logger.debug(
+        "PDF TITLE TEXT_LAYER SHORT | {}".format(
+            format_log_kv(task_id=task_id, path=path.name, text_len=len(text)))
     )
 
     if PDF_TITLE_PAGE_IMAGE_TEXT_ENABLED:
@@ -119,12 +119,12 @@ async def _extract_pdf_full_text(path: Path, task_id: str | None = None) -> str:
         if total >= MAX_TEXT_CHARS:
             break
 
-    logger.info(
-        "PDF FULL READ | %s",
-        format_log_kv(
-            task_id=task_id, path=path.name,
-            pages_total=len(pages), pages_read=len(parts), text_len=total,
-        ),
+    logger.debug(
+        "PDF FULL READ | {}".format(
+            format_log_kv(
+                task_id=task_id, path=path.name,
+                pages_total=len(pages), pages_read=len(parts), text_len=total,
+            ))
     )
     return "\n".join(parts).strip()[:MAX_TEXT_CHARS]
 
@@ -164,8 +164,8 @@ async def _extract_text(
                 result = await extract_file(source)
                 return (result.content or "").strip()
             logger.warning(
-                "LEGACY DIRECT READ | %s",
-                format_log_kv(task_id=task_id, path=path.name),
+                "LEGACY DIRECT READ | {}".format(
+                    format_log_kv(task_id=task_id, path=path.name))
             )
 
         if true_ext == ".txt":
@@ -193,32 +193,32 @@ async def extract_one(
 
         if not text.strip():
             logger.warning(
-                "READ_FILE EMPTY | %s",
-                format_log_kv(task_id=task_id, filename=path.name, elapsed=f"{elapsed:.3f}s"),
+                "READ_FILE EMPTY | {}".format(
+                    format_log_kv(task_id=task_id, filename=path.name, elapsed=f"{elapsed:.3f}s"))
             )
             return ExtractInfo(path=path,
                                text=None,
                                error="Текст не извлечен")
 
-        logger.info(
-            "READ_FILE DONE | %s",
-            format_log_kv(
-                task_id=task_id, filename=path.name, ext=path.suffix.lower(),
-                text_len=len(text), elapsed=f"{elapsed:.3f}s",
-            ),
+        logger.debug(
+            "READ_FILE DONE | {}".format(
+                format_log_kv(
+                    task_id=task_id, filename=path.name, ext=path.suffix.lower(),
+                    text_len=len(text), elapsed=f"{elapsed:.3f}s",
+                ))
         )
         return ExtractInfo(path=path,
                            text=text,
                            error=None)
 
     except SkipDocument as e:
-        logger.info(
-            "READ_FILE SKIPPED | %s",
-            format_log_kv(
-                task_id=task_id,
-                filename=path.name,
-                reason=str(e),
-            ),
+        logger.debug(
+            "READ_FILE SKIPPED | {}".format(
+                format_log_kv(
+                    task_id=task_id,
+                    filename=path.name,
+                    reason=str(e),
+                ))
         )
 
         return ExtractInfo(
@@ -230,8 +230,8 @@ async def extract_one(
 
     except ValueError as e:
         logger.warning(
-            "READ_FILE NO_TEXT | %s",
-            format_log_kv(task_id=task_id, filename=path.name, error=str(e)),
+            "READ_FILE NO_TEXT | {}".format(
+                format_log_kv(task_id=task_id, filename=path.name, error=str(e)))
         )
         return ExtractInfo(path=path,
                            text=None,
@@ -239,8 +239,8 @@ async def extract_one(
 
     except Exception as e:
         logger.exception(
-            "READ_FILE ERROR | %s",
-            format_log_kv(task_id=task_id, filename=path.name, error=str(e)),
+            "READ_FILE ERROR | {}".format(
+                format_log_kv(task_id=task_id, filename=path.name, error=str(e)))
         )
         return ExtractInfo(path=path,
                            text=None,

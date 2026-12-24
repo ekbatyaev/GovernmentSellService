@@ -43,7 +43,7 @@ async def complete_row_tender(filter_name: str, purchase: Notice) -> dict[str, A
                "Дата исполнения договора": purchase.result_info.get("Дата исполнения договора"),
                "Филиал/РЭС": purchase.result_info.get("Филиал/РЭС"),
                "Ссылка на тендер": f"https://zakupki.gov.ru/epz/order/notice/notice223/"
-                                   f"common-info.html?regNumber={purchase.registration_number}"
+               f"common-info.html?regNumber={purchase.registration_number}"
                }
     elif filter_name == "Тендеры для OEM":
         row = {**row,
@@ -55,7 +55,7 @@ async def complete_row_tender(filter_name: str, purchase: Notice) -> dict[str, A
                "Итоговая цена контракта": purchase.result_info.get("Итоговая цена контракта"),
                "Слова маячки в тз": purchase.result_info.get("Слова маячки в тз"),
                "Ссылка на тендер": f"https://zakupki.gov.ru/epz/order/notice/notice223/common-info.html?regNumber="
-                                   f"{purchase.registration_number}"
+               f"{purchase.registration_number}"
                }
 
     elif filter_name == "Тендеры для ITM":
@@ -65,7 +65,7 @@ async def complete_row_tender(filter_name: str, purchase: Notice) -> dict[str, A
                "Итоговая цена контракта": purchase.result_info.get("Итоговая цена контракта"),
                "Другие участники": purchase.result_info.get("Другие участники"),
                "Ссылка на тендер": f"https://zakupki.gov.ru/epz/order/notice/notice223/common-info.html?regNumber="
-                                   f"{purchase.registration_number}"
+               f"{purchase.registration_number}"
                }
 
     return row
@@ -119,5 +119,5 @@ async def clean_auth_codes(db: AsyncSession, **kwargs) -> None:
             continue
 
     logger.info(
-        f"Daily job: успешно удалено {deleted_count} заявок из {len(auth_codes)}"
+        f"Daily job: успешно удалено {deleted_count} кодов доступа из {len(auth_codes)}"
     )

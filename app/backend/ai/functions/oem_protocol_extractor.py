@@ -93,7 +93,7 @@ async def oem_get_model_extraction(message) -> dict:
         fields: dict[str, Any] = await client.send_request(system_prompt=SYSTEM_PROMPT,
                                                            user_content=user_content, guided_json=GUIDED_JSON,
                                                            temperature=0.1)
-        logger.info(fields)
+        logger.debug(f"Результаты извлечения полей из протокола OEM: {fields}")
 
     except Exception as e:
         logger.error(f"Ошибка при обработке запроса: {e}")

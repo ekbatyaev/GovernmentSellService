@@ -4,7 +4,7 @@ from fastapi import Depends, HTTPException, status, Header
 from fastapi.security import OAuth2PasswordBearer
 from pwdlib import PasswordHash
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.settings import settings, MOSCOW_TZ
+from app.settings import settings
 from app.backend.database.models import UserDatabase
 from app.backend.database.settings import get_db
 from app.schemas.user import User

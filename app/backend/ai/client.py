@@ -119,27 +119,27 @@ class LLMClient:
 
                 except APITimeoutError as e:
                     last_error = e
-                    logger.warning("Таймаут на попытке %s/%s", attempt, self.max_retries)
+                    logger.warning("Таймаут на попытке {}/{}".format(attempt, self.max_retries))
 
                 except APIStatusError as e:
                     if e.status_code < 500 and e.status_code != 429:
                         raise LLMRequestError(f"Запрос отклонён ({e.status_code}): {e.message}") from e
                     last_error = e
-                    logger.warning("Ошибка API на попытке %s/%s: %s", attempt, self.max_retries, e)
+                    logger.warning("Ошибка API на попытке {}/{}: {}".format(attempt, self.max_retries, e))
 
                 except (APIConnectionError, OpenAIError) as e:
                     last_error = e
                     logger.warning(
-                        "Ошибка запроса на попытке %s/%s: %s", attempt, self.max_retries, e
+                        "Ошибка запроса на попытке {}/{}: {}".format(attempt, self.max_retries, e)
                     )
 
                 except LLMResponseParseError as e:
                     last_error = e
                     logger.warning(
-                        "Ошибка парсинга ответа на попытке %s/%s: %s",
-                        attempt,
-                        self.max_retries,
-                        e,
+                        "Ошибка парсинга ответа на попытке {}/{}: {}".format(
+                            attempt,
+                            self.max_retries,
+                            e)
                     )
 
         raise LLMRequestError(

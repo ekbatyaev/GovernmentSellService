@@ -54,7 +54,7 @@ async def analyze_file_and_merge_results(
     path = Path(path)
     stats = AnalyzeStats()
 
-    logger.info("READ_PATH START | %s", format_log_kv(task_id=task_id, path=path))
+    logger.debug("READ_PATH START | {}".format(format_log_kv(task_id=task_id, path=path)))
 
     async def merge_files(files: List[Path]) -> None:
         """
@@ -93,9 +93,9 @@ async def analyze_file_and_merge_results(
 
                 name = result.path.name.strip()
                 if name in documents_accumulator or name in seen_in_batch:
-                    logger.info(
-                        "DOCUMENT SKIP | %s",
-                        format_log_kv(task_id=task_id, filename=name, reason="already_processed"),
+                    logger.debug(
+                        "DOCUMENT SKIP | {}".format(
+                            format_log_kv(task_id=task_id, filename=name, reason="already_processed"))
                     )
                     stats.skipped += 1
                     continue
@@ -128,13 +128,13 @@ async def analyze_file_and_merge_results(
                     stats.failed += 1
 
                     logger.error(
-                        "COMPUTE FIELDS ERROR | %s",
-                        format_log_kv(
-                            task_id=task_id,
-                            filename=name,
-                            error_type=type(extracted).__name__,
-                            error=str(extracted),
-                        ),
+                        "COMPUTE FIELDS ERROR | {}".format(
+                            format_log_kv(
+                                task_id=task_id,
+                                filename=name,
+                                error_type=type(extracted).__name__,
+                                error=str(extracted),
+                            ))
                     )
                     continue
 
@@ -167,11 +167,11 @@ async def analyze_file_and_merge_results(
                 stats.total += 1
 
                 logger.warning(
-                    "READ_PATH NOT FOUND | %s",
-                    format_log_kv(
-                        task_id=task_id,
-                        path=target,
-                    ),
+                    "READ_PATH NOT FOUND | {}".format(
+                        format_log_kv(
+                            task_id=task_id,
+                            path=target,
+                        ))
                 )
                 return
 
@@ -184,12 +184,12 @@ async def analyze_file_and_merge_results(
                     stats.skipped += 1
                     stats.total += 1
 
-                    logger.info(
-                        "READ_DIR EMPTY | %s",
-                        format_log_kv(
-                            task_id=task_id,
-                            path=target,
-                        ),
+                    logger.debug(
+                        "READ_DIR EMPTY | {}".format(
+                            format_log_kv(
+                                task_id=task_id,
+                                path=target,
+                            ))
                     )
                     return
 
@@ -211,13 +211,13 @@ async def analyze_file_and_merge_results(
                         stats.skipped += 1
                         stats.total += 1
 
-                        logger.info(
-                            "READ_PATH SKIP | %s",
-                            format_log_kv(
-                                task_id=task_id,
-                                path=f.name,
-                                reason=str(e),
-                            ),
+                        logger.debug(
+                            "READ_PATH SKIP | {}".format(
+                                format_log_kv(
+                                    task_id=task_id,
+                                    path=f.name,
+                                    reason=str(e),
+                                ))
                         )
                         continue
 
@@ -226,12 +226,12 @@ async def analyze_file_and_merge_results(
                         stats.total += 1
 
                         logger.warning(
-                            "READ_PATH DETECT ERROR | %s",
-                            format_log_kv(
-                                task_id=task_id,
-                                path=f.name,
-                                error=str(e),
-                            ),
+                            "READ_PATH DETECT ERROR | {}".format(
+                                format_log_kv(
+                                    task_id=task_id,
+                                    path=f.name,
+                                    error=str(e),
+                                ))
                         )
                         continue
 
@@ -245,24 +245,24 @@ async def analyze_file_and_merge_results(
                         stats.skipped += 1
                         stats.total += 1
 
-                        logger.info(
-                            "READ_PATH SKIP | %s",
-                            format_log_kv(
-                                task_id=task_id,
-                                path=f.name,
-                                reason="unsupported_format",
-                                ext=true_ext,
-                            ),
+                        logger.debug(
+                            "READ_PATH SKIP | {}".format(
+                                format_log_kv(
+                                    task_id=task_id,
+                                    path=f.name,
+                                    reason="unsupported_format",
+                                    ext=true_ext,
+                                ))
                         )
 
-                logger.info(
-                    "READ_DIR SPLIT | %s",
-                    format_log_kv(
-                        task_id=task_id,
-                        path=target,
-                        regular_files=len(regular),
-                        archive_files=len(archives),
-                    ),
+                logger.debug(
+                    "READ_DIR SPLIT | {}".format(
+                        format_log_kv(
+                            task_id=task_id,
+                            path=target,
+                            regular_files=len(regular),
+                            archive_files=len(archives),
+                        ))
                 )
 
                 await merge_files(regular)
@@ -277,13 +277,13 @@ async def analyze_file_and_merge_results(
                 stats.skipped += 1
                 stats.total += 1
 
-                logger.info(
-                    "READ_PATH SKIP | %s",
-                    format_log_kv(
-                        task_id=task_id,
-                        path=target.name,
-                        reason="temp_or_symlink",
-                    ),
+                logger.debug(
+                    "READ_PATH SKIP | {}".format(
+                        format_log_kv(
+                            task_id=task_id,
+                            path=target.name,
+                            reason="temp_or_symlink",
+                        ))
                 )
                 return
 
@@ -296,13 +296,13 @@ async def analyze_file_and_merge_results(
                 stats.skipped += 1
                 stats.total += 1
 
-                logger.info(
-                    "READ_PATH SKIP | %s",
-                    format_log_kv(
-                        task_id=task_id,
-                        path=target.name,
-                        reason=str(e),
-                    ),
+                logger.debug(
+                    "READ_PATH SKIP | {}".format(
+                        format_log_kv(
+                            task_id=task_id,
+                            path=target.name,
+                            reason=str(e),
+                        ))
                 )
                 return
 
@@ -313,12 +313,12 @@ async def analyze_file_and_merge_results(
                     stats.total += 1
 
                     logger.warning(
-                        "ARCHIVE DEPTH LIMIT | %s",
-                        format_log_kv(
-                            task_id=task_id,
-                            path=target.name,
-                            depth=depth,
-                        ),
+                        "ARCHIVE DEPTH LIMIT | {}".format(
+                            format_log_kv(
+                                task_id=task_id,
+                                path=target.name,
+                                depth=depth,
+                            ))
                     )
                     return
 
@@ -338,14 +338,14 @@ async def analyze_file_and_merge_results(
                 stats.skipped += 1
                 stats.total += 1
 
-                logger.info(
-                    "READ_PATH SKIP | %s",
-                    format_log_kv(
-                        task_id=task_id,
-                        path=target.name,
-                        reason="unsupported_format",
-                        ext=true_ext,
-                    ),
+                logger.debug(
+                    "READ_PATH SKIP | {}".format(
+                        format_log_kv(
+                            task_id=task_id,
+                            path=target.name,
+                            reason="unsupported_format",
+                            ext=true_ext,
+                        ))
                 )
                 return
 
@@ -357,14 +357,14 @@ async def analyze_file_and_merge_results(
             stats.total += 1
 
             logger.exception(
-                "READ_PATH ITEM ERROR | %s",
-                format_log_kv(
-                    task_id=task_id,
-                    path=target,
-                ),
+                "READ_PATH ITEM ERROR | {}".format(
+                    format_log_kv(
+                        task_id=task_id,
+                        path=target,
+                    ))
             )
 
     await walk(path)
 
-    logger.info("READ_PATH DONE | %s", format_log_kv(task_id=task_id, path=path, **stats.model_dump()))
+    logger.debug("READ_PATH DONE | {}".format(format_log_kv(task_id=task_id, path=path, **stats.model_dump())))
     return stats

@@ -1,6 +1,6 @@
 from fastapi import HTTPException
 from fastapi import APIRouter
-from app.routers.dependencies import require_token, get_current_user
+from app.routers.dependencies import get_current_user
 from app.routers.schemas import ResponseModel
 from fastapi import Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession

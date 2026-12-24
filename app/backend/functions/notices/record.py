@@ -29,10 +29,10 @@ async def save_purchase_record(purchase: Notice, registration_numbers_dict_per_d
                     )
 
                 if purchase_status == "updated":
-                    logger.info(
-                        "Pipeline: обновлена закупка через API | reg=%s | guid=%s",
-                        purchase.registration_number,
-                        purchase.guid,
+                    logger.debug(
+                        "Pipeline: обновлена закупка через API | reg={} | guid={}".format(
+                            purchase.registration_number,
+                            purchase.guid)
                     )
 
                     registration_numbers_dict_per_day[purchase.filter_type_name][
@@ -40,10 +40,10 @@ async def save_purchase_record(purchase: Notice, registration_numbers_dict_per_d
                         purchase.registration_number
                     )
                 elif purchase_status == "created":
-                    logger.info(
-                        "Pipeline: создана новая закупка через API | reg=%s | guid=%s",
-                        purchase.registration_number,
-                        purchase.guid,
+                    logger.debug(
+                        "Pipeline: создана новая закупка через API | reg={} | guid={}".format(
+                            purchase.registration_number,
+                            purchase.guid)
                     )
 
                     registration_numbers_dict_per_day[purchase.filter_type_name][purchase.region_number].created.append(
@@ -52,10 +52,10 @@ async def save_purchase_record(purchase: Notice, registration_numbers_dict_per_d
 
         except Exception as e:
             logger.exception(
-                "Pipeline: ошибка сохранения закупки | reg=%s | guid=%s, ошибка=%s",
-                purchase.registration_number,
-                purchase.guid,
-                e
+                "Pipeline: ошибка сохранения закупки | reg={} | guid={}, ошибка={}".format(
+                    purchase.registration_number,
+                    purchase.guid,
+                    e)
             )
 
             filter_type_name = purchase.filter_type_name
@@ -65,8 +65,8 @@ async def save_purchase_record(purchase: Notice, registration_numbers_dict_per_d
                 registration_numbers_dict_per_day[filter_type_name][region_number].skipped.append(registration_number)
             else:
                 logger.error(
-                    "Pipeline: не удалось учесть запись как skipped — нет ключей | purchase=%s",
-                    purchase,
+                    "Pipeline: не удалось учесть запись как skipped — нет ключей | purchase={}".format(
+                        purchase)
                 )
 
 
@@ -92,10 +92,10 @@ async def save_protocol_record(protocol: Notice, registration_numbers_dict_per_d
                     )
 
                 if purchase_status == "updated":
-                    logger.info(
-                        "Pipeline: обновлена закупка через API | reg=%s | guid=%s",
-                        protocol.registration_number,
-                        protocol.guid,
+                    logger.debug(
+                        "Pipeline: обновлена закупка через API | reg={} | guid={}".format(
+                            protocol.registration_number,
+                            protocol.guid)
                     )
 
                     registration_numbers_dict_per_day[protocol.filter_type_name][
@@ -103,10 +103,10 @@ async def save_protocol_record(protocol: Notice, registration_numbers_dict_per_d
                         protocol.registration_number
                     )
                 elif purchase_status == "created":
-                    logger.info(
-                        "Pipeline: создана новая закупка через API | reg=%s | guid=%s",
-                        protocol.registration_number,
-                        protocol.guid,
+                    logger.debug(
+                        "Pipeline: создана новая закупка через API | reg={} | guid={}".format(
+                            protocol.registration_number,
+                            protocol.guid)
                     )
 
                     registration_numbers_dict_per_day[protocol.filter_type_name][protocol.region_number].created.append(
@@ -115,8 +115,8 @@ async def save_protocol_record(protocol: Notice, registration_numbers_dict_per_d
 
         except Exception as e:
             logger.exception(
-                "Pipeline: ошибка update_purchase для протокола | reg=%s, ошибка=%s",
-                protocol.registration_number, e
+                "Pipeline: ошибка update_purchase для протокола | reg={}, ошибка={}".format(
+                    protocol.registration_number, e)
             )
             filter_type_name = protocol.filter_type_name
             region_number = protocol.region_number
@@ -125,6 +125,6 @@ async def save_protocol_record(protocol: Notice, registration_numbers_dict_per_d
                 registration_numbers_dict_per_day[filter_type_name][region_number].skipped.append(registration_number)
             else:
                 logger.error(
-                    "Pipeline: не удалось учесть запись как skipped — нет ключей | purchase=%s",
-                    protocol,
+                    "Pipeline: не удалось учесть запись как skipped — нет ключей | purchase={}".format(
+                        protocol)
                 )

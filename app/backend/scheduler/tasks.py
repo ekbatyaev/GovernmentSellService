@@ -21,7 +21,7 @@ async def daily_task() -> ResultDailyTask:
     Удаляет старые извещения и просроченные коды подтверждения, затем рассылает отчёты подписчикам.
     Возвращает статус задачи, дату и счётчики созданных, обновлённых и пропущенных записей по группам с подписчиками.
     """
-    logger.info(f"Daily job started at {moscow_datetime().strftime("%d.%m.%Y %H:%M:%S")}")
+    logger.info(f"Daily job стартовала в {moscow_datetime().strftime("%d.%m.%Y %H:%M:%S")}")
 
     yesterday = (moscow_datetime() - timedelta(days=1)).date()
     date_string = yesterday.strftime("%Y-%m-%d")
@@ -36,27 +36,27 @@ async def daily_task() -> ResultDailyTask:
 
     try:
 
-        logger.info(f"Processing date: {date_string}")
+        logger.info(f"Обрабатываемая дата: {date_string}")
 
         day_result = None
 
         for attempt in range(1, settings.retry_count + 1):
             try:
                 logger.info(
-                    "Scheduler: daily attempt %s/%s for date %s",
-                    attempt,
-                    settings.retry_count,
-                    date_string,
+                    "Scheduler: daily attempt {}/{} for date {}".format(
+                        attempt,
+                        settings.retry_count,
+                        date_string)
                 )
                 day_result = await process_day(date_string, 0)
                 break
             except Exception as e:
                 logger.warning(
-                    "Scheduler: daily error (%s) attempt %s/%s: %s",
-                    date_string,
-                    attempt,
-                    settings.retry_count,
-                    e,
+                    "Scheduler: daily error ({}) attempt {}/{}: {}".format(
+                        date_string,
+                        attempt,
+                        settings.retry_count,
+                        e)
                 )
                 if attempt == settings.retry_count:
                     raise
@@ -112,7 +112,7 @@ async def daily_task() -> ResultDailyTask:
                         purchases = await search_purchases(db, FilterNotice(registration_number=registration_number,
                                                                             list_filter_type_name=[filter_name]))
                     except IntegrityError as e:
-                        logger.exception(f"Произошла ошибка получения данных поиска заявок: {e}, ")
+                        logger.exception(f"Произошла ошибка получения данных поиска заявок: {e}")
                         raise
 
                 if not purchases:
@@ -137,7 +137,7 @@ async def daily_task() -> ResultDailyTask:
                     extra_purchases = await search_purchases(db, FilterNotice(list_filter_type_name=[filter_name],
                                                                               region_numbers=[district_name]))
                 except IntegrityError as e:
-                    logger.exception(f"Произошла ошибка получения данных поиска заявок: {e}, ")
+                    logger.exception(f"Произошла ошибка получения данных поиска заявок: {e}")
                     raise
 
             if not extra_purchases:
@@ -193,7 +193,7 @@ async def daily_task() -> ResultDailyTask:
                         purchases = await search_purchases(db, FilterNotice(registration_number=registration_number,
                                                                             list_filter_type_name=[filter_name]))
                     except IntegrityError as e:
-                        logger.exception(f"Произошла ошибка получения данных поиска заявок: {e}, ")
+                        logger.exception(f"Произошла ошибка получения данных поиска заявок: {e}")
                         raise
 
                 if not purchases:
@@ -276,10 +276,12 @@ async def daily_task() -> ResultDailyTask:
             await send_analysis(date_of_processing_notices=yesterday, rows=rows, emails=emails,
                                 created=created, updated=updated, skipped=skipped)
 
-        logger.info(f"Scheduler: daily done at {str(moscow_datetime().isoformat())} with result: {result.model_dump()}")
+        logger.info(f"Scheduler: daily завершена в {str(moscow_datetime().isoformat())}"
+                    f" с результатом: {result.model_dump()}")
 
     except Exception as e:
-        logger.exception(f"Scheduler: daily job failed at {str(moscow_datetime().isoformat())}, error: {e}")
+        logger.exception(
+            f"Scheduler: daily job завершена с ошибкой в {str(moscow_datetime().isoformat())}, ошибка: {e}")
         result.status = False
 
     return result

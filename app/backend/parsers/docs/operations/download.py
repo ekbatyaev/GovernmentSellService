@@ -70,14 +70,14 @@ def _wait_retry_after(retry_state) -> float:
 def _log_download_retry(retry_state) -> None:
     """Записывает в журнал причину повтора загрузки, номер попытки и время ожидания."""
     logger.warning(
-        "DOWNLOAD RETRY | %s",
-        format_log_kv(
-            task_id=retry_state.kwargs.get("task_id"),
-            url=retry_state.kwargs.get("url"),
-            attempt=retry_state.attempt_number,
-            sleep=f"{retry_state.next_action.sleep:.0f}s",
-            error=str(retry_state.outcome.exception()),
-        ),
+        "DOWNLOAD RETRY | {}".format(
+            format_log_kv(
+                task_id=retry_state.kwargs.get("task_id"),
+                url=retry_state.kwargs.get("url"),
+                attempt=retry_state.attempt_number,
+                sleep=f"{retry_state.next_action.sleep:.0f}s",
+                error=str(retry_state.outcome.exception()),
+            ))
     )
 
 
@@ -107,14 +107,14 @@ async def download_file(
     expected_size: str | None = None
     written = 0
 
-    logger.info(
-        "DOWNLOAD START | %s",
-        format_log_kv(
-            task_id=task_id,
-            url=url,
-            filename=filename,
-            download_dir=download_dir,
-        ),
+    logger.debug(
+        "DOWNLOAD START | {}".format(
+            format_log_kv(
+                task_id=task_id,
+                url=url,
+                filename=filename,
+                download_dir=download_dir
+            ))
     )
 
     try:
@@ -209,14 +209,14 @@ async def download_file(
             and path.suffix.lower() not in {".html", ".htm"}
         ):
             logger.warning(
-                "DOWNLOAD HTML RESPONSE | %s",
-                format_log_kv(
-                    task_id=task_id,
-                    url=url,
-                    filename=path.name,
-                    content_type=content_type,
-                    size_bytes=written,
-                ),
+                "DOWNLOAD HTML RESPONSE | {}".format(
+                    format_log_kv(
+                        task_id=task_id,
+                        url=url,
+                        filename=path.name,
+                        content_type=content_type,
+                        size_bytes=written
+                    ))
             )
 
             raise InvalidDownloadContentError(
@@ -239,16 +239,16 @@ async def download_file(
         temp_path.replace(path)
         temp_path = None
 
-        logger.info(
-            "DOWNLOAD DONE | %s",
-            format_log_kv(
-                task_id=task_id,
-                url=url,
-                saved_as=path.name,
-                size_bytes=written,
-                expected_size=expected_size,
-                elapsed=f"{time.perf_counter() - started:.3f}s",
-            ),
+        logger.debug(
+            "DOWNLOAD DONE | {}".format(
+                format_log_kv(
+                    task_id=task_id,
+                    url=url,
+                    saved_as=path.name,
+                    size_bytes=written,
+                    expected_size=expected_size,
+                    elapsed=f"{time.perf_counter() - started:.3f}s"
+                ))
         )
 
         return path
@@ -260,12 +260,12 @@ async def download_file(
                 temp_path.unlink(missing_ok=True)
             except OSError as e:
                 logger.warning(
-                    "DOWNLOAD CLEANUP ERROR | %s",
-                    format_log_kv(
-                        task_id=task_id,
-                        path=temp_path,
-                        error=str(e),
-                    ),
+                    "DOWNLOAD CLEANUP ERROR | {}".format(
+                        format_log_kv(
+                            task_id=task_id,
+                            path=temp_path,
+                            error=str(e),
+                        ))
                 )
 
 
@@ -274,7 +274,7 @@ async def download_multipart_rar(parts: list[Entry], work_dir: Path, task_id: st
     Параллельно скачивает тома RAR и возвращает путь к стартовому тому.
     Если стартовый том не отмечен, возвращает путь к тому с наименьшим номером.
     """
-    logger.info("MULTIPART_RAR START | %s", format_log_kv(task_id=task_id, parts=len(parts)))
+    logger.debug("MULTIPART_RAR START | {}".format(format_log_kv(task_id=task_id, parts=len(parts))))
 
     try:
         async with asyncio.TaskGroup() as tg:
@@ -297,8 +297,8 @@ async def download_multipart_rar(parts: list[Entry], work_dir: Path, task_id: st
 
     chosen = next((path for path, item in downloaded if item.is_start), downloaded[0][0])
 
-    logger.info(
-        "MULTIPART_RAR DONE | %s",
-        format_log_kv(task_id=task_id, chosen=chosen.name, total_parts=len(downloaded)),
+    logger.debug(
+        "MULTIPART_RAR DONE | {}".format(
+            format_log_kv(task_id=task_id, chosen=chosen.name, total_parts=len(downloaded)))
     )
     return chosen

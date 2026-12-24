@@ -66,13 +66,13 @@ def _extract_zip(path: Path, extract_to: Path) -> int:
             )
 
             if fixed_name != info.filename:
-                logger.info(
-                    "ZIP NAME FIXED | %s",
-                    format_log_kv(
-                        path=path.name,
-                        before=info.filename,
-                        after=fixed_name,
-                    ),
+                logger.debug(
+                    "ZIP NAME FIXED | {}".format(
+                        format_log_kv(
+                            path=path.name,
+                            before=info.filename,
+                            after=fixed_name,
+                        ))
                 )
 
             target = None
@@ -84,12 +84,12 @@ def _extract_zip(path: Path, extract_to: Path) -> int:
                 # Не извлекаем символические ссылки
                 if stat.S_ISLNK(mode):
                     logger.warning(
-                        "ZIP SKIP MEMBER | %s",
-                        format_log_kv(
-                            path=path.name,
-                            member=fixed_name,
-                            reason="symlink",
-                        ),
+                        "ZIP SKIP MEMBER | {}".format(
+                            format_log_kv(
+                                path=path.name,
+                                member=fixed_name,
+                                reason="symlink"
+                            ))
                     )
                     continue
 
@@ -105,13 +105,13 @@ def _extract_zip(path: Path, extract_to: Path) -> int:
                     )
 
                     logger.warning(
-                        "ZIP SKIP MEMBER | %s",
-                        format_log_kv(
-                            path=path.name,
-                            member=fixed_name,
-                            reason="invalid_path",
-                            error=str(e),
-                        ),
+                        "ZIP SKIP MEMBER | {}".format(
+                            format_log_kv(
+                                path=path.name,
+                                member=fixed_name,
+                                reason="invalid_path",
+                                error=str(e)
+                            ))
                     )
                     continue
 
@@ -134,11 +134,11 @@ def _extract_zip(path: Path, extract_to: Path) -> int:
                     )
 
                     logger.warning(
-                        "ZIP PATH CONFLICT | %s",
-                        format_log_kv(
-                            path=path.name,
-                            member=fixed_name,
-                        ),
+                        "ZIP PATH CONFLICT | {}".format(
+                            format_log_kv(
+                                path=path.name,
+                                member=fixed_name,
+                            ))
                     )
                     continue
 
@@ -162,12 +162,12 @@ def _extract_zip(path: Path, extract_to: Path) -> int:
                     created = False
 
                     logger.warning(
-                        "ZIP BLOCKED MEMBER | %s",
-                        format_log_kv(
-                            path=path.name,
-                            member=fixed_name,
-                            mime=mime,
-                        ),
+                        "ZIP BLOCKED MEMBER | {}".format(
+                            format_log_kv(
+                                path=path.name,
+                                member=fixed_name,
+                                mime=mime,
+                            ))
                     )
                     continue
 
@@ -180,12 +180,12 @@ def _extract_zip(path: Path, extract_to: Path) -> int:
                         target.unlink(missing_ok=True)
                     except OSError as cleanup_error:
                         logger.warning(
-                            "ZIP CLEANUP ERROR | %s",
-                            format_log_kv(
-                                path=path.name,
-                                member=fixed_name,
-                                error=str(cleanup_error),
-                            ),
+                            "ZIP CLEANUP ERROR | {}".format(
+                                format_log_kv(
+                                    path=path.name,
+                                    member=fixed_name,
+                                    error=str(cleanup_error)
+                                ))
                         )
 
                 problems.append(
@@ -193,21 +193,21 @@ def _extract_zip(path: Path, extract_to: Path) -> int:
                 )
 
                 logger.warning(
-                    "ZIP BAD MEMBER | %s",
-                    format_log_kv(
-                        path=path.name,
-                        member=fixed_name,
-                        error_type=type(e).__name__,
-                        error=str(e),
-                    ),
+                    "ZIP BAD MEMBER | {}".format(
+                        format_log_kv(
+                            path=path.name,
+                            member=fixed_name,
+                            error_type=type(e).__name__,
+                            error=str(e)
+                        ))
                 )
 
                 continue
 
     if problems:
-        logger.info(
-            "Список проблемных файлов: %s",
-            problems,
+        logger.warning(
+            "Список проблемных файлов: {}".format(
+                problems)
         )
 
     return extracted
@@ -235,20 +235,20 @@ def _extract_rar(path: Path, extract_to: Path) -> int:
                 except rarfile.PasswordRequired:
                     problems.append(f"под паролем {member.filename}")
                     logger.warning(
-                        "RAR SKIP MEMBER | %s",
-                        format_log_kv(path=path.name, member=member.filename,
-                                      reason="password"),
+                        "RAR SKIP MEMBER | {}".format(
+                            format_log_kv(path=path.name, member=member.filename,
+                                          reason="password"))
                     )
                 except Exception as e:
                     problems.append(f"не распакован {member.filename}: {e}")
                     logger.warning(
-                        "RAR BAD MEMBER | %s",
-                        format_log_kv(path=path.name, member=member.filename,
-                                      error=str(e)),
+                        "RAR BAD MEMBER | {}".format(
+                            format_log_kv(path=path.name, member=member.filename,
+                                          error=str(e)))
                     )
 
             if len(problems):
-                logger.info(f"Список проблемных файлов:\n{problems}")
+                logger.debug(f"Список проблемных файлов:\n{problems}")
             return extracted
 
     except rarfile.BadRarFile as e:
@@ -274,7 +274,7 @@ async def extract_archive(path: Path, extract_to: Path, task_id: str | None = No
         detect_true_extension, path
     )
     started = time.perf_counter()
-    logger.info("EXTRACT START | %s", format_log_kv(task_id=task_id, path=path.name, ext=ext))
+    logger.debug("EXTRACT START | {}".format(format_log_kv(task_id=task_id, path=path.name, ext=ext)))
 
     if ext == ".zip" and not zipfile.is_zipfile(path):
         raise ValueError(f"Это не ZIP-архив: {path.name}")
@@ -284,10 +284,10 @@ async def extract_archive(path: Path, extract_to: Path, task_id: str | None = No
     worker = _extract_zip if ext == ".zip" else _extract_rar
     files = await asyncio.to_thread(worker, path, extract_to)
 
-    logger.info(
-        "EXTRACT DONE | %s",
-        format_log_kv(
-            task_id=task_id, path=path.name, files=files,
-            elapsed=f"{time.perf_counter() - started:.3f}s",
-        ),
+    logger.debug(
+        "EXTRACT DONE | {}".format(
+            format_log_kv(
+                task_id=task_id, path=path.name, files=files,
+                elapsed=f"{time.perf_counter() - started:.3f}s",
+            ))
     )

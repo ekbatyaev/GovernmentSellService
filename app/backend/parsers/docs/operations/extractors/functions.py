@@ -54,7 +54,7 @@ def sniff_mime(path: Path) -> str:
     try:
         return magic.from_file(str(path), mime=True)
     except Exception as e:
-        logger.warning("MAGIC FAIL | %s", format_log_kv(path=path.name, error=str(e)))
+        logger.warning("MAGIC FAIL | {}".format(format_log_kv(path=path.name, error=str(e))))
         return "application/octet-stream"
 
 
@@ -84,14 +84,14 @@ def safe_member_target(extract_to: Path, name: str) -> Path:
         shortened = _shorten_filename(part)
 
         if shortened != part:
-            logger.info(
-                "ARCHIVE NAME SHORTENED | %s",
-                format_log_kv(
-                    before=part,
-                    after=shortened,
-                    before_bytes=len(part.encode("utf-8")),
-                    after_bytes=len(shortened.encode("utf-8")),
-                ),
+            logger.debug(
+                "ARCHIVE NAME SHORTENED | {}".format(
+                    format_log_kv(
+                        before=part,
+                        after=shortened,
+                        before_bytes=len(part.encode("utf-8")),
+                        after_bytes=len(shortened.encode("utf-8")),
+                    ))
             )
 
         parts.append(shortened)
@@ -140,17 +140,17 @@ def _soffice_convert_batch(files: list[Path], out_dir: Path) -> dict[Path, Path]
                 proc = subprocess.run(
                     cmd, capture_output=True, text=True, timeout=SOFFICE_TIMEOUT,
                 )
-                logger.info(
-                    "SOFFICE BATCH | %s",
-                    format_log_kv(
-                        files=len(chunk), fmt=target_fmt, rc=proc.returncode,
-                        elapsed=f"{time.perf_counter() - started:.3f}s",
-                    ),
+                logger.debug(
+                    "SOFFICE BATCH | {}".format(
+                        format_log_kv(
+                            files=len(chunk), fmt=target_fmt, rc=proc.returncode,
+                            elapsed=f"{time.perf_counter() - started:.3f}s",
+                        ))
                 )
             except subprocess.TimeoutExpired:
                 logger.error(
-                    "SOFFICE TIMEOUT | %s",
-                    format_log_kv(files=len(chunk), fmt=target_fmt),
+                    "SOFFICE TIMEOUT | {}".format(
+                        format_log_kv(files=len(chunk), fmt=target_fmt))
                 )
                 continue
             finally:
@@ -162,8 +162,8 @@ def _soffice_convert_batch(files: list[Path], out_dir: Path) -> dict[Path, Path]
                     converted[f] = candidate
                 else:
                     logger.warning(
-                        "SOFFICE MISS | %s",
-                        format_log_kv(path=f.name, fmt=target_fmt),
+                        "SOFFICE MISS | {}".format(
+                            format_log_kv(path=f.name, fmt=target_fmt))
                     )
     return converted
 
@@ -187,7 +187,7 @@ async def convert_legacy_batch(
         result = await asyncio.to_thread(_soffice_convert_batch, legacy, tmp)
     except Exception as e:
         logger.exception(
-            "SOFFICE BATCH ERROR | %s", format_log_kv(task_id=task_id, error=str(e))
+            "SOFFICE BATCH ERROR | {}".format(format_log_kv(task_id=task_id, error=str(e)))
         )
         shutil.rmtree(tmp, ignore_errors=True)
         return {}, None

@@ -12,7 +12,7 @@ async def run_job(name: str, func, *args, **kwargs):
         await func(*args, **kwargs)
         current_job.update(name=name, status="done", message=f"{name}: завершено")
     except Exception as e:
-        logger.exception("Фоновая задача %s упала", name)
+        logger.exception("Фоновая задача {} упала".format(name))
         current_job.update(name=name, status="error", message=f"{name}: {e}")
 
 

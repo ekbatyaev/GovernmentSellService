@@ -16,12 +16,12 @@ async def parse_zip_archive_protocols(zip_path: str, region: int, filter_number:
     """
     zip_path = os.path.abspath(zip_path)
     all_data: list[Notice] = []
-    logger.info("Открываем архив: %s", zip_path)
+    logger.info("Открываем архив: {}".format(zip_path))
 
     try:
         with zipfile.ZipFile(zip_path, "r") as archive:
             xml_files = [f for f in archive.namelist() if f.lower().endswith(".xml")]
-            logger.info("Найдено XML файлов: %s", len(xml_files))
+            logger.info("Найдено XML файлов: {}".format(len(xml_files)))
 
             semaphore = asyncio.Semaphore(MAX_CONCURRENT_FILES)
 
@@ -37,7 +37,7 @@ async def parse_zip_archive_protocols(zip_path: str, region: int, filter_number:
         if os.path.exists(zip_path):
             os.remove(zip_path)
 
-    logger.info("Парсинг завершён. Подходит под фильтры: %s", len(all_data))
+    logger.info("Парсинг завершён. Подходит под фильтры: {}".format(len(all_data)))
     return all_data
 
 
@@ -48,12 +48,12 @@ async def parse_zip_archive_purchases(zip_path: str, region: int, filter_number:
     """
     zip_path = os.path.abspath(zip_path)
     all_data: list[Notice] = []
-    logger.info("Открываем архив: %s", zip_path)
+    logger.info("Открываем архив: {}".format(zip_path))
 
     try:
         with zipfile.ZipFile(zip_path, "r") as archive:
             xml_files = [f for f in archive.namelist() if f.lower().endswith(".xml")]
-            logger.info("Найдено XML файлов: %s", len(xml_files))
+            logger.info("Найдено XML файлов: {}".format(len(xml_files)))
 
             semaphore = asyncio.Semaphore(MAX_CONCURRENT_FILES)
 
@@ -69,5 +69,5 @@ async def parse_zip_archive_purchases(zip_path: str, region: int, filter_number:
         if os.path.exists(zip_path):
             os.remove(zip_path)
 
-    logger.info("Парсинг завершён. Подходит под фильтры: %s", len(all_data))
+    logger.info("Парсинг завершён. Подходит под фильтры: {}".format(len(all_data)))
     return all_data

@@ -14,7 +14,7 @@ def log_retry(retry_state) -> None:
     """Записывает в журнал номер неудачной попытки и причину повтора запроса."""
     exc = retry_state.outcome.exception()
     logger.warning(
-        "Повтор запроса (попытка %d) после ошибки: %s",
-        retry_state.attempt_number,
-        exc,
+        "Повтор запроса (попытка {}) после ошибки: {}".format(
+            retry_state.attempt_number,
+            exc)
     )

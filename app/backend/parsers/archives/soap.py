@@ -10,7 +10,7 @@ from tenacity import (
     wait_exponential,
 )
 from app.settings import settings, logger, MOSCOW_TZ
-from app.backend.parsers.schemas import ParseSoapResponse
+from app.backend.parsers.archives.schemas import ParseSoapResponse
 from app.backend.parsers.archives.config import async_client
 from app.backend.parsers.archives.functions import is_retryable_http_error, log_retry
 
@@ -127,7 +127,7 @@ xmlns:ws="http://zakupki.gov.ru/fz44/get-docs-ip/ws">
 </soapenv:Envelope>
 """.strip()
 
-    logger.info("Запрос закупок | region=%s date=%s", org_region, exact_date)
+    logger.info("Запрос закупок | region={} date={}".format(org_region, exact_date))
     soap_post_response = {}
     for attempt in range(1, attempts + 1):
         try:

@@ -12,7 +12,7 @@ from app.backend.parsers.docs.operations.regex.fields import (is_working_documen
 async def _run_llm(extractor, text: str) -> dict:
     """Обрезает текст до лимита символов и вызывает модель с ограничением числа одновременных запросов."""
     if len(text) > MAX_TEXT_CHARS:
-        logger.warning("LLM INPUT TRUNCATED | %s", format_log_kv(text_len=len(text), limit=MAX_TEXT_CHARS))
+        logger.warning("LLM INPUT TRUNCATED | {}".format(format_log_kv(text_len=len(text), limit=MAX_TEXT_CHARS)))
         text = text[:MAX_TEXT_CHARS]
 
     async with llm_semaphore:
@@ -39,23 +39,23 @@ async def compute_fields(
         if task == TASK_DESIGNER and is_working_documentation_title_page(text):
             designer = extract_designer_from_title_text(text)
             if designer:
-                logger.info(
-                    "PDF DESIGNER EXTRACTED | %s",
-                    format_log_kv(task_id=task_id, filename=filename, designer=designer),
+                logger.debug(
+                    "PDF DESIGNER EXTRACTED | {}".format(
+                        format_log_kv(task_id=task_id, filename=filename, designer=designer))
                 )
                 return {"Проектировщик": designer}
 
-            logger.info(
-                "PDF DESIGNER NOT FOUND | %s",
-                format_log_kv(task_id=task_id, filename=filename, text_len=len(text)),
+            logger.debug(
+                "PDF DESIGNER NOT FOUND | {}".format(
+                    format_log_kv(task_id=task_id, filename=filename, text_len=len(text)))
             )
             return {}
 
         if task == TASK_TZ_MARKERS:
             found = check_availability_of_fields_from_text(text)
-            logger.info(
-                "PURCHASE WORK FILE COMPLETED | %s",
-                format_log_kv(task_id=task_id, filename=filename, found=found),
+            logger.debug(
+                "PURCHASE WORK FILE COMPLETED | {}".format(
+                    format_log_kv(task_id=task_id, filename=filename, found=found))
             )
             return {"Слова маячки в тз": found}
 
@@ -63,7 +63,7 @@ async def compute_fields(
 
     except Exception as e:
         logger.exception(
-            "EXTRACT_FIELDS ERROR | %s",
-            format_log_kv(task_id=task_id, filename=filename, error=str(e)),
+            "EXTRACT_FIELDS ERROR | {}".format(
+                format_log_kv(task_id=task_id, filename=filename, error=str(e)))
         )
         return None
