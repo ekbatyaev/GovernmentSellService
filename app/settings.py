@@ -1,9 +1,8 @@
-from logging.handlers import TimedRotatingFileHandler
 from pathlib import Path
 from zoneinfo import ZoneInfo
 import httpx
 from pydantic_settings import BaseSettings, SettingsConfigDict
-import logging
+from loguru import logger
 import sys
 from pydantic import Field, EmailStr
 
@@ -16,32 +15,6 @@ ENV_PATH = BASE_DIR / ".env"
 
 LOG_DIR = BASE_DIR / "logs"
 LOG_DIR.mkdir(parents=True, exist_ok=True)
-
-_log_formatter = logging.Formatter(
-    "%(asctime)s | %(levelname)s | %(name)s | %(message)s"
-)
-
-stream_handler = logging.StreamHandler(sys.stdout)
-stream_handler.setFormatter(_log_formatter)
-
-file_handler = TimedRotatingFileHandler(
-    LOG_DIR / "app.log",
-    when="midnight",
-    interval=1,
-    backupCount=14,
-    encoding="utf-8",
-)
-
-file_handler.setFormatter(_log_formatter)
-
-
-logging.basicConfig(
-    level=logging.INFO,
-    handlers=[stream_handler, file_handler],
-    force=True,
-)
-
-logger = logging.getLogger(__name__)
 
 
 class Settings(BaseSettings):
@@ -89,6 +62,9 @@ class Settings(BaseSettings):
     base_url: str
     download_url: str
 
+    LOG_LEVEL_FILE: str = "DEBUG"
+    LOG_LEVEL_STDOUT: str = "INFO"
+
     soap_timeout: int = 30
     max_concurrent_semaphore: int = 5
     download_timeout: int = 60
@@ -109,6 +85,29 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+LOG_FORMAT = (
+    "{time:YYYY-MM-DD HH:mm:ss.SSS} | "
+    "{level} | {name} | {message}"
+)
+
+logger.remove()
+
+logger.add(
+    sys.stdout,
+    format=LOG_FORMAT,
+    level=settings.LOG_LEVEL_STDOUT,
+)
+
+logger.add(
+    LOG_DIR / "app.log",
+    format=LOG_FORMAT,
+    level=settings.LOG_LEVEL_FILE,
+    rotation="00:00",
+    retention="14 days",
+    encoding="utf-8",
+    enqueue=True
+)
 
 if __name__ == "__main__":
     print(settings.model_dump())
