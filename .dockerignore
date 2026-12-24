@@ -1,4 +1,4 @@
-tests
+scripts
 LICENSE
 README.md
 .git
@@ -11,3 +11,4 @@ certs/*
 app/frontend/node_modules
 app/frontend/dist
 .env.example
+tests

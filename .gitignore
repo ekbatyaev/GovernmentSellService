@@ -1,6 +1,6 @@
 .env
 .idea
-tests/
+scripts
 certs
 __pycache__/
 *.pyc
@@ -29,8 +29,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-.tests
-/tests/
 .DS_Store
 __pycache__/
 *.pyc

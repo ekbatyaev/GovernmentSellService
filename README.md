@@ -237,8 +237,8 @@ docker compose up --build
 Скрипты в `tests/` загружают дампы старой версии через новый API (нужен запущенный сервис и учётная запись):
 
 ```bash
-APP_URL=http://localhost:8002 APP_EMAIL=<email> APP_PASSWORD=<пароль> python tests/upload_purchases.py tests/purchases_dump.json
-APP_URL=http://localhost:8002 APP_EMAIL=<email> APP_PASSWORD=<пароль> python tests/upload_newsletters.py tests/all_newsletters_dump.json
+APP_URL=http://localhost:8002 APP_EMAIL=<email> APP_PASSWORD=<пароль> python scripts/upload_purchases.py scripts/purchases_dump.json
+APP_URL=http://localhost:8002 APP_EMAIL=<email> APP_PASSWORD=<пароль> python scripts/upload_newsletters.py scripts/all_newsletters_dump.json
 ```
 
 Повторный запуск безопасен: уже существующие записи пропускаются.
