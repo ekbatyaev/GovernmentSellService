@@ -1,18 +1,30 @@
 import re
+from collections.abc import Iterable
 
 
-def normalize(text: str) -> str:
+def normalize(text: object) -> str:
     """
-    Заменяет «ё» на «е» с сохранением регистра,
-    сводит пробельные символы к одному пробелу и обрезает пробелы по краям.
+    Преобразует значение в строку, заменяет «ё» на «е»
+    с сохранением регистра и нормализует пробельные символы.
     """
-    text = str(text or "")
-    text = text.replace("ё", "е").replace("Ё", "Е")
-    text = re.sub(r"[\u00A0\t\r\n]+", " ", text)
-    text = re.sub(r"\s+", " ", text).strip()
-    return text
+    if text is None:
+        return ""
+
+    text = str(text).replace("ё", "е").replace("Ё", "Е")
+
+    return " ".join(text.split())
 
 
-def matches(patterns, text: str):
-    """Возвращает строки регулярных выражений, которые нашли хотя бы одно совпадение в тексте."""
-    return [p.pattern for p in patterns if p.search(text)]
+def matches(
+        patterns: Iterable[re.Pattern[str]],
+        text: str
+) -> list[str]:
+    """
+    Возвращает строки регулярных выражений, которые нашли
+    хотя бы одно совпадение, сохраняя исходный порядок.
+    """
+    return [
+        pattern.pattern
+        for pattern in patterns
+        if pattern.search(text)
+    ]

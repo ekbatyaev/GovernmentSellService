@@ -33,12 +33,25 @@ async def get_current_user(
     )
 
     try:
-        payload = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
-    except jwt.InvalidTokenError:  # неверная подпись, истёк срок, мусор
+        payload = jwt.decode(
+            token,
+            settings.jwt_secret,
+            algorithms=["HS256"],
+            options={
+                "require": ["sub", "exp"]
+            }
+        )
+    except jwt.InvalidTokenError:
         raise credentials_error
 
-    user = await db.get(UserDatabase, payload.get("sub"))
-    if user is None or user.role == "guest":  # пользователя нет в БД ИЛИ пользователь не подтвержден — доступа нет
+    subject = payload.get("sub")
+
+    if not isinstance(subject, str) or not subject.strip():
+        raise credentials_error
+
+    user = await db.get(UserDatabase, subject)
+
+    if user is None or user.role == "guest":
         raise credentials_error
 
     return User.model_validate(user)
@@ -52,6 +65,11 @@ async def require_admin(user: UserDatabase = Depends(get_current_user)) -> UserD
 
 
 async def require_token(token: str = Header()):
-    """Сверяет токен из HTTP-заголовка с системным токеном и отклоняет несовпадение со статусом 401."""
-    if not secrets.compare_digest(settings.system_token, token):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+    if not secrets.compare_digest(
+        settings.system_token.encode("utf-8"),
+        token.encode("utf-8")
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token"
+        )

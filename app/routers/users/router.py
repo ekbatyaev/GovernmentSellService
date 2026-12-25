@@ -25,12 +25,24 @@ users_router = APIRouter(prefix="/users", tags=["users"])
 async def call_put_user(user: User, db: AsyncSession = Depends(get_db)):
     """Позволяет администратору создать пользователя и возвращает созданную запись с HTTP 201."""
     try:
-        new_user = await put_user(db, user)
+        user_to_save = user.model_copy(
+            update={
+                "password": hash_password(user.password)
+            }
+        )
+
+        new_user = await put_user(db, user_to_save)
+
     except IntegrityError:
-        raise HTTPException(status_code=400, detail="Failed to create user")
+        raise HTTPException(
+            status_code=400,
+            detail="Failed to create user"
+        )
     return ResponseModel(
         status_message="created",
-        data=User.model_validate(new_user),
+        data=User.model_validate(new_user).model_dump(
+            exclude={"password"}
+        )
     )
 
 
@@ -48,8 +60,13 @@ async def call_get_user(guid: str, db: AsyncSession = Depends(get_db),
             raise HTTPException(status_code=404, detail="User not found")
     except IntegrityError:
         raise HTTPException(status_code=400, detail="Failed to get user")
-    return ResponseModel(status_message="found",
-                         data=User.model_validate(user))
+    return (
+        ResponseModel
+        (status_message="found",
+         data=User.model_validate(user).model_dump(
+             exclude={"password"})
+         )
+    )
 
 
 @users_router.delete("/{guid}", response_model=ResponseModel,
@@ -215,13 +232,39 @@ async def call_recover_password(auth_code_guid: str, recover_pass_user: RecoverP
         auth_code_confirm_status = await check_auth_code(db, auth_code_guid, recover_pass_user.code,
                                                          str(current_user.email))
         if auth_code_confirm_status == "not found":
-            raise HTTPException(status_code=500, detail="Not found auth code")
+            raise HTTPException(
+                status_code=500,
+                detail="Not found auth code"
+            )
+
         elif auth_code_confirm_status == "expired":
-            raise HTTPException(status_code=429, detail="The code is expired")
+            raise HTTPException(
+                status_code=429,
+                detail="The code is expired"
+            )
+
         elif auth_code_confirm_status == "too many attempts":
-            raise HTTPException(status_code=429, detail="Too many attempts, try again later")
+            raise HTTPException(
+                status_code=429,
+                detail="Too many attempts, try again later"
+            )
+
         elif auth_code_confirm_status == "invalid":
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid code")
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid code"
+            )
+
+        elif auth_code_confirm_status != "approved":
+            logger.error(
+                f"Unexpected auth code status: "
+                f"{auth_code_confirm_status!r}"
+            )
+
+            raise HTTPException(
+                status_code=500,
+                detail="Unexpected auth code status"
+            )
     except IntegrityError:
         raise HTTPException(status_code=400, detail="Failed to check auth code")
 
@@ -247,17 +290,44 @@ async def call_register_user(auth_code_guid: str, register_user: RegisterUser, d
     Проверяет и удаляет код подтверждения, затем создаёт пользователя с хешированным паролем.
     Для адресов @systeme.ru назначает роль user, для остальных — guest и отправляет администратору запрос на одобрение.
     """
+
     try:
         auth_code_confirm_status = await check_auth_code(db, auth_code_guid,
                                                          register_user.code, str(register_user.email))
         if auth_code_confirm_status == "not found":
-            raise HTTPException(status_code=500, detail="Not found auth code")
+            raise HTTPException(
+                status_code=500,
+                detail="Not found auth code"
+            )
+
         elif auth_code_confirm_status == "expired":
-            raise HTTPException(status_code=429, detail="The code is expired")
+            raise HTTPException(
+                status_code=429,
+                detail="The code is expired"
+            )
+
         elif auth_code_confirm_status == "too many attempts":
-            raise HTTPException(status_code=429, detail="Too many attempts, try again later")
+            raise HTTPException(
+                status_code=429,
+                detail="Too many attempts, try again later"
+            )
+
         elif auth_code_confirm_status == "invalid":
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid code")
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid code"
+            )
+
+        elif auth_code_confirm_status != "approved":
+            logger.error(
+                f"Unexpected auth code status: "
+                f"{auth_code_confirm_status!r}"
+            )
+
+            raise HTTPException(
+                status_code=500,
+                detail="Unexpected auth code status"
+            )
     except IntegrityError:
         raise HTTPException(status_code=400, detail="Failed to check auth code")
 
@@ -305,7 +375,6 @@ async def call_register_user(auth_code_guid: str, register_user: RegisterUser, d
             raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                                 detail="The mail server is not available right now. Please, try later.")
         status_message = "continued"
-
     return ResponseModel(status_message=status_message, data={"guid": new_user_guid})
 
 

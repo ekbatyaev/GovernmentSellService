@@ -33,8 +33,15 @@ def safe_filename(name: str) -> str:
     Если имя превышает лимит в байтах UTF-8, сокращает его, сохраняя расширение и добавляя короткий хеш.
     """
     basename = (name or "").strip().replace("\x00", "")
+
     basename = basename.replace("\\", "/").rsplit("/", 1)[-1]
-    basename = re.sub(r'[<>:"|?*]+', "_", basename).rstrip(" .")
+
+    basename = re.sub(
+        r'[\x00-\x1f\x7f<>:"|?*]+',
+        "_",
+        basename
+    ).rstrip(" .")
+
     basename = basename or "downloaded_file"
 
     limit = settings.max_filename_bytes
@@ -67,13 +74,21 @@ def guess_extension_from_magic(data: bytes, original_name: str = "") -> Optional
         return ".pdf"
     if data.startswith(b"Rar!\x1a\x07\x00") or data.startswith(b"Rar!\x1a\x07\x01\x00"):
         return ".rar"
+    # Пустой ZIP-архив
+    if data.startswith(b"PK\x05\x06"):
+        return ".zip"
+
+    # ZIP-архив, содержащий файлы
     if data.startswith(b"PK\x03\x04"):
         head = data[:128]
+
         for mime, ext in ODF_MIMETYPES.items():
             if mime in head:
                 return ext
+
         for ext in OFFICE_ZIP_EXTENSIONS:
             if name.endswith(ext):
                 return ext
+
         return ".zip"
     return None

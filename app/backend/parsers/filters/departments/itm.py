@@ -83,7 +83,12 @@ def request_filters_itclg(text: str, lots: list[Lot]) -> ItmFilter:
 
     if has_work_patterns:
         result = True
-        reason = "work_match: есть маркер ИБП и признак поставки/монтажа/настройки/испытаний"
+
+        reason = (
+            "work_match: есть маркер охлаждения "
+            "или кондиционирования ЦОД/серверной "
+            "либо изоляции воздушных коридоров"
+        )
 
     elif has_component or has_brand:
         result = True
@@ -125,7 +130,10 @@ FILTERS_COMPONENTS_ITRAA = [
     r"\bтелекоммуникацион[а-яё]*\s+шкаф[а-яё]*\b",
     r"\bсерверн[а-яё]*\s+шкаф[а-яё]*\b",
     r"\bмонтажн[а-яё]*\s+шкаф[а-яё]*\b",
-    r"\bшкаф[а-яё]*\s+19\s*дюйм[а-яё]*\b|\b19\s*\"\b",
+    (
+        r'\bшкаф[а-яё]*\s+19\s*(?:дюйм[а-яё]*\b|["″](?!\w))'
+        r'|\b19\s*["″]\s*шкаф[а-яё]*\b'
+    ),
     r"\bсерверн[а-яё]*\s+стойк[а-яё]*\b",
     r"\bшкаф[а-яё]*\s+(?:42|48|52)u\b",
 
@@ -242,7 +250,7 @@ FILTERS_COMPONENTS_ITDIG = [
 
     # Группа В: Контроль доступа в стойки / СКУД (Линейка SystemeBotz AC)
 
-    r"\bконтроль[а-яё]*\s+доступ[а-яё]*\s+стойк[а-яё]*\b",
+    r"\bконтрол[а-яё]*\s+доступ[а-яё]*\s+(?:(?:в|к)\s+)?(?:стойк[а-яё]*|стоек)\b",
     r"\bэлектрон[а-яё]*\s+замок[а-яё]*\s+шкаф[а-яё]*\b|\bэлектрон[а-яё]*\s+замок[а-яё]*\s+стойк[а-яё]*\b",
     r"\bригельн[а-яё]*\s+механизм[а-яё]*\s+скуд\b",
     r"\bдатчик[а-яё]*\s+положен[а-яё]*\s+двер[а-яё]*\b|\bдатчик[а-яё]*\s+открыт[а-яё]*\s+двер[а-яё]*\s+шкаф[а-яё]*\b",
@@ -433,21 +441,29 @@ def request_filters_itm(work_name: str, lots: list[Lot]) -> ItmFilter:
     """
     text = normalize(work_name)
 
-    itclg_filter = request_filters_itclg(text, lots)
-    if itclg_filter.result:
-        return itclg_filter
+    results = [
+        request_filters_itclg(text, lots),
+        request_filters_itraa(text, lots),
+        request_filters_itdig(text, lots),
+        request_filters_it3ph(text, lots),
+    ]
 
-    itraa_filter = request_filters_itraa(text, lots)
-    if itraa_filter.result:
-        return itraa_filter
+    matched = [
+        result
+        for result in results
+        if result.result
+    ]
 
-    itdig_filter = request_filters_itdig(text, lots)
-    if itdig_filter.result:
-        return itdig_filter
+    for result in matched:
+        if result.component or result.work_patterns:
+            return result
 
-    it3ph_filter = request_filters_it3ph(text, lots)
-    if it3ph_filter.result:
-        return it3ph_filter
+    for result in matched:
+        if result.brand:
+            return result
+
+    if matched:
+        return matched[0]
 
     return ItmFilter(
         result=False,
@@ -456,7 +472,7 @@ def request_filters_itm(work_name: str, lots: list[Lot]) -> ItmFilter:
         component=[],
         brand=[],
         work_patterns=[],
-        normalized_text=""
+        normalized_text=text
     )
 
 

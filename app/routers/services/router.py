@@ -1,6 +1,8 @@
 from datetime import datetime
 from fastapi import BackgroundTasks
 from fastapi import APIRouter
+from pydantic import EmailStr
+
 from app.routers.dependencies import get_current_user
 from app.routers.schemas import ResponseModel
 from fastapi import Depends, status, HTTPException
@@ -48,10 +50,14 @@ async def get_job_status():
 
 
 @service_router.post("/send_auth_code/{email}", response_model=ResponseModel, status_code=status.HTTP_200_OK)
-async def call_send_auth_code(email: str, db: AsyncSession = Depends(get_db)):
-    """Запрашивает отправку кода подтверждения на указанный email и при успехе возвращает GUID кода."""
+async def call_send_auth_code(
+        email: EmailStr,
+        db: AsyncSession = Depends(get_db)
+):
     try:
-        send_auth_code_status: StatusAuthCode = await send_auth_code(db, email)
+        send_auth_code_status: StatusAuthCode = (
+            await send_auth_code(db, str(email))
+        )
         if send_auth_code_status.status_message == "created":
             return ResponseModel(
                 status_message="created",
@@ -85,11 +91,23 @@ async def run_process_day(process_day_info: ProcessDayService, background: Backg
 @service_router.post("/run/process_period", response_model=ResponseModel, status_code=status.HTTP_200_OK)
 async def run_process_period(process_period_info: ProcessPeriodService, background: BackgroundTasks):
     """
-    Ставит в очередь обработку закупок за заданный период и возвращает её параметры.
-    Сохраняет время постановки задачи в last_process_day_at.
+    Ставит в очередь обработку закупок за заданный
+    период и возвращает её параметры.
+
+    Сохраняет время постановки задачи в last_backfill_at.
     """
-    global last_process_day_at
-    start_job(background, "run_process_period", process_period,
-              process_period_info.date_from, process_period_info.date_to, process_period_info.filter_number)
-    last_process_day_at = datetime.now(MOSCOW_TZ).replace(tzinfo=None).isoformat()
+    global last_backfill_at
+
+    start_job(
+        background,
+        "run_process_period",
+        process_period,
+        process_period_info.date_from,
+        process_period_info.date_to,
+        process_period_info.filter_number
+    )
+
+    last_backfill_at = datetime.now(
+        MOSCOW_TZ
+    ).replace(tzinfo=None).isoformat()
     return ResponseModel(status_message="success", data={**(process_period_info.model_dump())})

@@ -1,13 +1,13 @@
 import asyncio
+import tempfile
 import shutil
 import time
-import httpx
 from pathlib import Path
 from typing import Dict, List, Tuple
 from app.backend.parsers.docs.operations.analyze import analyze_file_and_merge_results
 from app.schemas.purchase import Document
 from app.settings import logger
-from app.backend.parsers.docs.functions import ensure_dir, format_log_kv, stable_id, safe_filename
+from app.backend.parsers.docs.functions import ensure_dir, format_log_kv, stable_id
 from app.backend.parsers.docs.operations.accumulate import (init_result_accumulator,
                                                             merge_extracted_into_accumulator,
                                                             init_documents_accumulator,
@@ -28,27 +28,48 @@ async def process_one_attached_file_and_merge(
     filter_type: int = 1,
 ) -> ProcessStats:
     """
-    Скачивает одиночное вложение или тома RAR и добавляет результаты анализа в переданные накопители.
-    Возвращает статистику или описание ошибки и удаляет рабочий каталог после обработки.
+    Скачивает вложение или тома RAR,
+    анализирует документы и объединяет результаты.
+
+    Возвращает статистику или описание ошибки.
+    Удаляет рабочую директорию после обработки.
     """
 
     result: ProcessStats
-    work_dir = None
+    work_dir: Path | None = None
+    source_url: str | None = None
+    stage = "processing"
+
     started = time.perf_counter()
 
     try:
 
         if item.group_type == "single":
+
             doc: Document = item.parts[0].doc
+
             source_url = doc.url
             source_name = doc.filename
             task_id = stable_id(source_url, 8)
 
-            work_dir = ensure_dir(tmp_dir / f"{safe_filename(source_name)}_{stable_id(source_url)}")
+            work_dir = Path(
+                tempfile.mkdtemp(
+                    prefix=f"attached_{task_id}_",
+                    dir=ensure_dir(tmp_dir)
+                )
+            )
+
             logger.debug(
                 "ATTACHED START | {}".format(
-                    format_log_kv(task_id=task_id, group_type=item.group_type, source_name=source_name))
+                    format_log_kv(
+                        task_id=task_id,
+                        group_type=item.group_type,
+                        source_name=source_name
+                    )
+                )
             )
+
+            stage = "download"
 
             target = await download_file(
                 url=source_url,
@@ -58,46 +79,97 @@ async def process_one_attached_file_and_merge(
             )
 
         elif item.group_type == "multipart_rar":
+
             base = item.base
             parts: list[Entry] = item.parts
-            source_url = " | ".join(p.doc.url for p in parts)
-            task_id = stable_id(source_url, 8)
 
-            work_dir = ensure_dir(tmp_dir / f"{safe_filename(base)}_{stable_id(source_url)}")
-            logger.debug(
-                "ATTACHED START | {}".format(
-                    format_log_kv(task_id=task_id, group_type=item.group_type, base=base, parts=len(parts)))
+            source_url = " | ".join(
+                p.doc.url for p in parts
             )
 
-            target = await download_multipart_rar(parts, work_dir, task_id=task_id)
+            task_id = stable_id(source_url, 8)
+
+            work_dir = Path(
+                tempfile.mkdtemp(
+                    prefix=f"attached_{task_id}_",
+                    dir=ensure_dir(tmp_dir)
+                )
+            )
+
+            logger.debug(
+                "ATTACHED START | {}".format(
+                    format_log_kv(
+                        task_id=task_id,
+                        group_type=item.group_type,
+                        base=base,
+                        parts=len(parts)
+                    )
+                )
+            )
+
+            stage = "download"
+
+            target = await download_multipart_rar(
+                parts,
+                work_dir,
+                task_id=task_id
+            )
 
         else:
-            raise RuntimeError(f"Неизвестный group_type: {item.group_type}")
+            raise RuntimeError(
+                f"Неизвестный group_type: {item.group_type}"
+            )
+
+        stage = "processing"
 
         stats: AnalyzeStats = await analyze_file_and_merge_results(
-            target, accumulator, documents_accumulator, protocol_mode, filter_type, task_id=task_id
+            target,
+            accumulator,
+            documents_accumulator,
+            protocol_mode,
+            filter_type,
+            task_id=task_id
         )
 
         logger.debug(
             "ATTACHED DONE | {}".format(
                 format_log_kv(
-                    task_id=task_id, group_type=item.group_type,
-                    elapsed=f"{time.perf_counter() - started:.3f}s", **stats.model_dump(),
-                ))
+                    task_id=task_id,
+                    group_type=item.group_type,
+                    elapsed=f"{time.perf_counter() - started:.3f}s",
+                    **stats.model_dump(),
+                )
+            )
         )
-        result = ProcessStats(source_url=source_url, stats=stats)
 
-    except httpx.HTTPError as e:
-        logger.exception("ATTACHED DOWNLOAD ERROR")
-        result = ProcessStats(error=f"Ошибка скачивания: {e}", stats=None)
+        result = ProcessStats(
+            source_url=source_url,
+            stats=stats
+        )
 
     except Exception as e:
-        logger.exception("ATTACHED PROCESS ERROR")
-        result = ProcessStats(error=f"Ошибка обработки: {e}", stats=None)
+
+        if stage == "download":
+            logger.exception("ATTACHED DOWNLOAD ERROR")
+            error = f"Ошибка скачивания: {e}"
+
+        else:
+            logger.exception("ATTACHED PROCESS ERROR")
+            error = f"Ошибка обработки: {e}"
+
+        result = ProcessStats(
+            source_url=source_url,
+            stats=None,
+            error=error
+        )
 
     finally:
-        if work_dir and work_dir.exists():
-            await asyncio.to_thread(shutil.rmtree, work_dir, ignore_errors=True)
+        if work_dir is not None and work_dir.exists():
+            await asyncio.to_thread(
+                shutil.rmtree,
+                work_dir,
+                ignore_errors=True
+            )
 
     return result
 
@@ -121,13 +193,16 @@ async def process_attached_files_and_merge(
     documents_accumulator = init_documents_accumulator(documents_list_old)
 
     if not attached_files:
-        logger.debug("ATTACHED BATCH SKIP | reason=no_attached_files")
-        return (
-            finalize_result_accumulator(accumulator),
-            finalize_documents_accumulator(documents_accumulator),
+        logger.debug(
+            "ATTACHED BATCH SKIP | reason=no_attached_files"
         )
 
-    grouped_items: list[GroupFileAnalysis] = accumulate_attached_files(attached_files)
+        grouped_items: list[GroupFileAnalysis] = []
+
+    else:
+        grouped_items = accumulate_attached_files(
+            attached_files
+        )
     logger.debug("ATTACHED BATCH START | {}".format(format_log_kv(groups=len(grouped_items), tmp_dir=tmp_dir)))
     batch_started = time.perf_counter()
 
@@ -167,6 +242,10 @@ async def process_attached_files_and_merge(
         result["Проектировщик"] = pick_longest_designer(result.get("Проектировщик", ""))
 
     if filter_type == 2:
-        result["Слова маячки в тз"] = "Есть" if "Есть" in result.get("Слова маячки в тз", "") else "Нету"
+        markers = accumulator.get("Слова маячки в тз", {})
+
+        result["Слова маячки в тз"] = (
+            "Есть" if "Есть" in markers else "Нету"
+        )
 
     return result, finalize_documents_accumulator(documents_accumulator)

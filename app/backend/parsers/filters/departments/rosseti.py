@@ -54,7 +54,7 @@ FILTERS_JOB_EXCLUDE_HARD_ROSSETI = [
     r"бензоинструмента",
     r"переустройств[а-я]*",
     r"кабельн[а-я]*\s+исполнени[а-я]*",
-    r"воздушн[а-я]*\s+участк[а-я]*"
+    r"\bвоздушн[а-яё]*\s+участ(?:ок|к[а-яё]*)\b"
 ]
 
 FILTERS_LINE_ONLY_ACTION_ROSSETI = [
@@ -228,16 +228,17 @@ def request_filters_rosseti(customer_name, work_name) -> RossetiFilter:
         )
     )
 
-    ok_job = ok_job_raw and (
-        has_target_object_action
-        or has_group_objects
-        or has_metering
-        or has_electro_supply
-        or has_zes_order_objects
-        or has_bktp_in_tu
-        or has_pir_by_titles
-        or has_tp_contract_pir
-        or (has_tech_connection and has_rosseti_context)
+    ok_job = has_target_object_action or (
+        ok_job_raw and (
+            has_group_objects
+            or has_metering
+            or has_electro_supply
+            or has_zes_order_objects
+            or has_bktp_in_tu
+            or has_pir_by_titles
+            or has_tp_contract_pir
+            or (has_tech_connection and has_rosseti_context)
+        )
     )
 
     has_from = bool(

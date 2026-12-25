@@ -15,6 +15,7 @@ import magic
 import shutil
 import uuid
 import hashlib
+import unicodedata
 
 
 def _shorten_filename(name: str, max_bytes: int = 240) -> str:
@@ -107,23 +108,75 @@ def safe_member_target(extract_to: Path, name: str) -> Path:
     return target
 
 
-def _soffice_convert_batch(files: list[Path], out_dir: Path) -> dict[Path, Path] | None:
+def _soffice_convert_batch(
+    files: list[Path],
+    out_dir: Path
+) -> dict[Path, Path]:
     """
-    Группирует файлы по целевому формату и конвертирует их пакетами через LibreOffice.
-    Возвращает словарь соответствий исходных путей успешно созданным файлам.
+    Конвертирует документы пакетами через LibreOffice.
+
+    Каждый пакет получает собственную выходную директорию.
+    Одноимённые документы распределяются по разным пакетам.
     """
+
     if not files or not SOFFICE_BIN:
         return {}
 
+    out_dir.mkdir(parents=True, exist_ok=True)
+
     by_format: dict[str, list[Path]] = {}
+
     for f in files:
-        by_format.setdefault(LEGACY_TARGET_FORMAT.get(f.suffix.lower(), "docx"), []).append(f)
+        target_fmt = LEGACY_TARGET_FORMAT.get(
+            f.suffix.lower(),
+            "docx"
+        )
+
+        by_format.setdefault(target_fmt, []).append(f)
 
     converted: dict[Path, Path] = {}
+
     for target_fmt, batch in by_format.items():
-        for chunk_start in range(0, len(batch), MAX_SOFFICE_BATCH):
-            chunk = batch[chunk_start:chunk_start + MAX_SOFFICE_BATCH]
-            profile = f"{SOFFICE_USER_PROFILE}_{uuid.uuid4().hex[:8]}"
+
+        chunks: list[list[Path]] = []
+        chunk: list[Path] = []
+        names: set[str] = set()
+
+        # Формируем пакеты без конфликтующих имён
+        for f in batch:
+            name = unicodedata.normalize(
+                "NFC", f.stem
+            ).casefold()
+
+            if (
+                len(chunk) >= MAX_SOFFICE_BATCH
+                or name in names
+            ):
+                chunks.append(chunk)
+                chunk = []
+                names = set()
+
+            chunk.append(f)
+            names.add(name)
+
+        if chunk:
+            chunks.append(chunk)
+
+        for chunk in chunks:
+
+            # Изолируем результаты каждого пакета
+            chunk_dir = Path(
+                tempfile.mkdtemp(
+                    prefix=f"lo_{target_fmt}_",
+                    dir=out_dir
+                )
+            )
+
+            profile = (
+                f"{SOFFICE_USER_PROFILE}_"
+                f"{uuid.uuid4().hex[:8]}"
+            )
+
             cmd = [
                 SOFFICE_BIN,
                 f"-env:UserInstallation={profile}",
@@ -132,39 +185,77 @@ def _soffice_convert_batch(files: list[Path], out_dir: Path) -> dict[Path, Path]
                 "--nolockcheck",
                 "--nodefault",
                 "--convert-to", target_fmt,
-                "--outdir", str(out_dir.resolve()),
+                "--outdir", str(chunk_dir.resolve()),
                 *[str(f.resolve()) for f in chunk],
             ]
+
             started = time.perf_counter()
+
             try:
                 proc = subprocess.run(
-                    cmd, capture_output=True, text=True, timeout=SOFFICE_TIMEOUT,
+                    cmd,
+                    capture_output=True,
+                    text=True,
+                    timeout=SOFFICE_TIMEOUT,
                 )
+
                 logger.debug(
                     "SOFFICE BATCH | {}".format(
                         format_log_kv(
-                            files=len(chunk), fmt=target_fmt, rc=proc.returncode,
-                            elapsed=f"{time.perf_counter() - started:.3f}s",
-                        ))
+                            files=len(chunk),
+                            fmt=target_fmt,
+                            rc=proc.returncode,
+                            elapsed=(
+                                f"{time.perf_counter() - started:.3f}s"
+                            ),
+                        )
+                    )
                 )
+
             except subprocess.TimeoutExpired:
                 logger.error(
                     "SOFFICE TIMEOUT | {}".format(
-                        format_log_kv(files=len(chunk), fmt=target_fmt))
+                        format_log_kv(
+                            files=len(chunk),
+                            fmt=target_fmt
+                        )
+                    )
+                )
+
+                shutil.rmtree(
+                    chunk_dir,
+                    ignore_errors=True
                 )
                 continue
+
             finally:
-                shutil.rmtree(profile.replace("file://", ""), ignore_errors=True)
+                shutil.rmtree(
+                    profile.replace("file://", ""),
+                    ignore_errors=True
+                )
 
             for f in chunk:
-                candidate = out_dir / (f.stem + "." + target_fmt)
-                if candidate.exists() and candidate.stat().st_size > 0:
+
+                candidate = chunk_dir / (
+                    f.stem + "." + target_fmt
+                )
+
+                if (
+                    candidate.is_file()
+                    and candidate.stat().st_size > 0
+                ):
                     converted[f] = candidate
+
                 else:
                     logger.warning(
                         "SOFFICE MISS | {}".format(
-                            format_log_kv(path=f.name, fmt=target_fmt))
+                            format_log_kv(
+                                path=f.name,
+                                fmt=target_fmt
+                            )
+                        )
                     )
+
     return converted
 
 

@@ -152,20 +152,36 @@ async def _extract_text(
         raise SkipDocument(f"Пропущен неподдерживаемый формат: {true_ext} ({path.name})")
 
     async with extract_semaphore:
-        # legacy Office читаем через конвертированный OOXML
         if true_ext in LEGACY_OFFICE_EXTENSIONS:
             source = converted_legacy
-            if source is None and SOFFICE_BIN:
-                single_map, single_tmp = await convert_legacy_batch([path], task_id)
-                source = single_map.get(path)
-                if source is None:
-                    shutil.rmtree(single_tmp, ignore_errors=True)
-            if source is not None:
-                result = await extract_file(source)
-                return (result.content or "").strip()
+            single_tmp: Path | None = None
+
+            try:
+                if source is None and SOFFICE_BIN:
+                    single_map, single_tmp = await convert_legacy_batch(
+                        [path], task_id
+                    )
+
+                    source = single_map.get(path)
+
+                if source is not None:
+                    result = await extract_file(source)
+                    return (result.content or "").strip()
+
+            finally:
+                if single_tmp is not None:
+                    shutil.rmtree(
+                        single_tmp,
+                        ignore_errors=True
+                    )
+
             logger.warning(
                 "LEGACY DIRECT READ | {}".format(
-                    format_log_kv(task_id=task_id, path=path.name))
+                    format_log_kv(
+                        task_id=task_id,
+                        path=path.name
+                    )
+                )
             )
 
         if true_ext == ".txt":

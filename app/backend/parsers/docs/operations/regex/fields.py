@@ -1,20 +1,46 @@
 import re
 
-_DESIGNER_PATTERNS = [
-    r"(Общество\s+с\s+Ограниченной\s+Ответственностью\s*[«\"“]\s*[^»\"”\n]{2,120}\s*[»\"”])",
-    r"(Общество\s+с\s+Ограниченной\s+Ответственностью\s+[A-ZА-ЯЁ0-9][A-ZА-ЯЁа-яё0-9\s\-]{2,120})",
-    r"(ООО\s*[«\"“]\s*[^»\"”\n]{2,120}\s*[»\"”])",
-    r"(ПАО\s*[«\"“]\s*[^»\"”\n]{2,120}\s*[»\"”])",
-    r"(АО\s*[«\"“]\s*[^»\"”\n]{2,120}\s*[»\"”])",
-]
-
-_DESIGNER_STOP_WORDS = (
-    "генеральный директор", "главный инженер", "инн", "кпп", "огрн",
-    "e-mail", "email", "лист", "стадия", "раздел", "объект",
+_DESIGNER_LEGAL_FORM = (
+    r"(?:Общество\s+с\s+Ограниченной\s+Ответственностью"
+    r"|ООО|ПАО|АО)"
 )
 
 _DESIGNER_LEGAL_FORM_RE = re.compile(
-    r"(ООО|АО|ПАО|Общество\s+с\s+Ограниченной\s+Ответственностью)", re.IGNORECASE
+    rf"(?<!\w){_DESIGNER_LEGAL_FORM}(?!\w)",
+    re.IGNORECASE,
+)
+
+_DESIGNER_QUOTED_RE = re.compile(
+    rf"(?P<form>(?<!\w){_DESIGNER_LEGAL_FORM}(?!\w))\s*"
+    r'(?:«(?P<angle>[^«»]{1,120})»'
+    r'|"(?P<straight>[^"]{1,120})"'
+    r'|“(?P<curly>[^“”]{1,120})”)',
+    re.IGNORECASE,
+)
+
+_DESIGNER_STOP_WORDS = (
+    "генеральный директор",
+    "главный инженер",
+    "инн",
+    "кпп",
+    "огрн",
+    "e-mail",
+    "email",
+    "лист",
+    "стадия",
+    "раздел",
+    "объект",
+    "рабочая документация",
+    "проектная документация",
+    "техническое задание",
+)
+
+_DESIGNER_STOP_RE = re.compile(
+    "|".join(
+        rf"(?<!\w){re.escape(word)}(?!\w)"
+        for word in _DESIGNER_STOP_WORDS
+    ),
+    re.IGNORECASE,
 )
 
 
@@ -37,8 +63,10 @@ def _normalize_designer_name(value: str) -> str:
     if value.count('"') >= 2:
         value = value.replace('"', "«", 1).replace('"', "»", 1)
 
-    value = value.replace("« ", "«").replace(" »", "»")
     value = re.sub(r"\s+", " ", value).strip()
+
+    value = re.sub(r"«\s+", "«", value)
+    value = re.sub(r"\s+»", "»", value)
 
     value = re.sub(r"\bМ\s*-\s*ЭНЕРГО\b", "М-ЭНЕРГО", value, flags=re.IGNORECASE)
     value = re.sub(r"\bМ\s+ЭНЕРГО\b", "М-ЭНЕРГО", value, flags=re.IGNORECASE)
@@ -61,64 +89,152 @@ def normalize_for_title_check(text: str) -> str:
 
 
 def is_working_documentation_title_page(text: str) -> bool:
-    """Проверяет, содержит ли текст фразу «рабочая документация», используемую как признак титульного листа."""
+    """
+    Проверяет наличие фразы «рабочая документация»
+    как признака титульного листа.
+    """
     normalized = normalize_for_title_check(text)
-    return bool(normalized) and bool(re.search(r"рабочая\s+документация", normalized))
+
+    return bool(normalized) and bool(
+        re.search(
+            r"\bрабочая\s+документация\b",
+            normalized
+        )
+    )
 
 
 def check_availability_of_fields_from_text(text: str) -> str:
     """
-    Ищет в тексте аббревиатуры и словесные признаки оборудования и систем управления.
-    Возвращает «Есть» при совпадении или «Нету».
+    Ищет аббревиатуры и словесные признаки
+    оборудования и систем управления.
     """
-    pattern = r"(ПЧ|ЧП|УПП|SCADA|ШУ|преобразоват.*частот|устройств.*плавн.*пуск|шкаф.*управл)"
-    return "Есть" if re.search(pattern, text, re.IGNORECASE) else "Нету"
+    normalized = normalize_for_title_check(text)
+
+    pattern = (
+        r"\b(?:ПЧ|ЧП|УПП|SCADA|ШУ)\b"
+        r"|\bпреобразоват\w*(?:\s+[\w-]+){0,3}\s+частот\w*\b"
+        r"|\bустройств\w*(?:\s+[\w-]+){0,3}\s+плавн\w*"
+        r"(?:\s+[\w-]+){0,2}\s+пуск\w*\b"
+        r"|\bшкаф\w*(?:\s+[\w-]+){0,3}\s+управл\w*\b"
+    )
+
+    return "Есть" if re.search(
+        pattern,
+        normalized,
+        re.IGNORECASE
+    ) else "Нету"
 
 
 def extract_designer_from_title_text(text: str) -> str:
     """
-    Ищет на титульном листе названия организаций по их правовой форме.
-    Отбрасывает дубликаты и неподходящие варианты, затем возвращает самое длинное название или пустую строку.
+    Извлекает самое длинное подходящее название
+    организации из текста титульного листа.
     """
     if not text or not text.strip():
         return ""
 
     lines = [
         re.sub(r"\s+", " ", line).strip()
-        for line in text.replace(" ", " ").splitlines()
+        for line in text.splitlines()
         if line and line.strip()
     ]
-    candidates = []
 
-    for source_text in ("\n".join(lines), " ".join(lines)):
-        for pattern in _DESIGNER_PATTERNS:
-            for match in re.finditer(pattern, source_text, flags=re.IGNORECASE | re.MULTILINE):
-                candidates.append(_normalize_designer_name(match.group(1)))
+    candidates: list[str] = []
+    seen: set[str] = set()
 
-    # Правовая форма и название на соседних строках.
+    def add_candidate(
+        form: str,
+        name: str,
+        quoted: bool
+    ) -> None:
+        name = name.strip()
+
+        # Название должно содержать буквы или цифры
+        if not name or not any(
+            char.isalnum() for char in name
+        ):
+            return
+
+        # Стоп-слова проверяем только вне кавычек
+        if not quoted:
+            if _DESIGNER_STOP_RE.search(name):
+                return
+
+            if _DESIGNER_LEGAL_FORM_RE.match(name):
+                return
+
+        value = (
+            f"{form} «{name}»"
+            if quoted
+            else f"{form} {name}"
+        )
+
+        value = _normalize_designer_name(value)
+        key = value.casefold()
+
+        # Удаляем дубликаты без учёта регистра
+        if key not in seen:
+            candidates.append(value)
+            seen.add(key)
+
+    # 1. Названия организаций в кавычках
+    for match in _DESIGNER_QUOTED_RE.finditer(
+        " ".join(lines)
+    ):
+        name = (
+            match.group("angle")
+            or match.group("straight")
+            or match.group("curly")
+            or ""
+        )
+
+        add_candidate(
+            match.group("form"),
+            name,
+            quoted=True
+        )
+
+    # 2. Названия организаций без кавычек
     for i, line in enumerate(lines):
-        if re.fullmatch(r"Общество\s+с\s+Ограниченной\s+Ответственностью", line, flags=re.IGNORECASE):
-            if i + 1 < len(lines) and lines[i + 1]:
-                candidates.append(_normalize_designer_name(f"{line} {lines[i + 1]}"))
 
-    # ООО/АО/ПАО без кавычек в шапке титульника.
-    for line in lines[:8]:
-        if re.match(r"^(ООО|АО|ПАО)\b", line, flags=re.IGNORECASE):
-            candidates.append(_normalize_designer_name(line))
+        match = _DESIGNER_LEGAL_FORM_RE.search(line)
 
-    cleaned, seen = [], set()
-    for candidate in candidates:
-        candidate = _normalize_designer_name(candidate)
-        lower = candidate.lower()
-
-        if len(candidate) < 5 or lower in seen:
-            continue
-        if any(word in lower for word in _DESIGNER_STOP_WORDS):
-            continue
-        if not _DESIGNER_LEGAL_FORM_RE.search(candidate):
+        if not match:
             continue
 
-        cleaned.append(candidate)
-        seen.add(lower)
+        form = match.group()
 
-    return max(cleaned, key=len) if cleaned else ""
+        is_full_form = form.casefold().startswith(
+            "общество"
+        )
+
+        # Сокращённые формы без кавычек ищем
+        # только в первых восьми строках
+        if not is_full_form and (
+            i >= 8 or match.start() != 0
+        ):
+            continue
+
+        name = line[match.end():].strip()
+
+        # Полная правовая форма может находиться
+        # на отдельной строке перед названием
+        if (
+            not name
+            and is_full_form
+            and i + 1 < len(lines)
+        ):
+            name = lines[i + 1]
+
+        # Названия в кавычках уже обрабатываются
+        # отдельным регулярным выражением
+        if any(quote in name for quote in '«»"“”'):
+            continue
+
+        add_candidate(
+            form,
+            name,
+            quoted=False
+        )
+
+    return max(candidates, key=len) if candidates else ""
