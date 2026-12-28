@@ -1,5 +1,4 @@
 import traceback
-import logging
 import os
 import uuid
 from contextlib import asynccontextmanager
@@ -11,7 +10,7 @@ from fastapi.responses import FileResponse
 from app.backend.scheduler.config import create_scheduler
 from app.backend.database.settings import init_db, dispose_db
 from app.routers.dependencies import hash_password
-from app.settings import logger, settings, file_handler, MOSCOW_TZ
+from app.settings import logger, settings, MOSCOW_TZ
 from app.routers.users.router import users_router
 from app.routers.purchases.router import purchase_router
 from app.routers.newsletters.router import newsletter_router
@@ -52,9 +51,6 @@ async def lifespan(app: FastAPI):
         scheduler.start()
 
         os.makedirs(settings.tmp_dir, exist_ok=True)
-
-        for uvicorn_logger_name in ("uvicorn.error", "uvicorn.access"):
-            logging.getLogger(uvicorn_logger_name).addHandler(file_handler)
 
         logger.info("Запуск системы завершен (database + scheduler)")
 

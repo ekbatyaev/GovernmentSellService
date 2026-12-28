@@ -20,7 +20,7 @@ READ_TIMEOUT = 90
 CHUNK_SIZE = 1024 * 1024
 
 DOWNLOAD_CONCURRENCY = 4      # одновременных скачиваний
-EXTRACT_CONCURRENCY = 8       # одновременных извлечений текста
+EXTRACT_CONCURRENCY = 6       # одновременных извлечений текста
 LLM_CONCURRENCY = 4           # одновременных обращений к Yandex Cloud
 
 MAX_TEXT_FILE_BYTES = 10 * 1024 * 1024
@@ -55,7 +55,7 @@ MAX_SOFFICE_BATCH = 50         # файлов за один вызов
 SOFFICE_USER_PROFILE = "file:///tmp/lo_profile"  # изоляция профиля
 
 MAX_ARCHIVE_MEMBERS = 500
-MAX_ARCHIVE_TOTAL_BYTES = 500 * 1024 * 1024
+MAX_ARCHIVE_TOTAL_BYTES = 500 * 1024 * 512
 MAX_ARCHIVE_DEPTH = 3
 
 BLOCKED_TYPES = {

@@ -9,6 +9,9 @@ import pytest
 
 from app.backend.parsers.docs.operations.regex import fields, rar
 from app.backend.parsers.docs.schemas import RarAnalysisInfo
+from app.backend.parsers.docs.operations.regex.zip import (
+    is_zip_part_filename,
+)
 
 
 # -------------------- fields.py --------------------
@@ -300,3 +303,23 @@ def test_is_rar_part_filename_rejects_zero_number_in_modern_scheme(filename):
 def test_get_rar_group_info_rejects_zero_number_in_modern_scheme(filename):
     # Некорректный номер не должен маскироваться под обычный .rar.
     assert rar.get_rar_group_info(filename) is None
+
+
+@pytest.mark.parametrize("filename, expected", [
+    ("archive.zip.001", True),
+    ("archive.zip.013", True),
+    ("archive.ZIP.001", True),
+    ("archive.z01", True),
+    ("archive.Z02", True),
+    ("Проект.zip.001", True),
+    ("archive.zip", False),
+    ("archive.zip.zip", False),
+    ("archive.rar", False),
+    ("archive.part01.rar", False),
+    ("document.pdf", False),
+    ("", False),
+])
+def test_is_zip_part_filename_detects_supported_naming_schemes(
+        filename, expected
+):
+    assert is_zip_part_filename(filename) is expected

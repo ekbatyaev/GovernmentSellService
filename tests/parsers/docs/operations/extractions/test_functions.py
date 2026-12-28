@@ -17,7 +17,8 @@ from unittest.mock import AsyncMock, MagicMock, Mock
 import pytest
 import rarfile
 
-from app.backend.parsers.docs.operations.extractors import archives, files, functions, rar as rar_extractor, zip as zip_extractor
+from app.backend.parsers.docs.operations.extractors import (archives, files, functions, rar
+                                                            as rar_extractor, zip as zip_extractor)
 from app.backend.parsers.docs.schemas import ExtractInfo
 
 
@@ -136,7 +137,8 @@ def test_sniff_mime_returns_octet_stream_if_magic_fails(monkeypatch, tmp_path):
     ("report.PDF", "application/octet-stream", ".pdf"),
     ("no_extension", "application/octet-stream", ""),
 ])
-def test_detect_true_extension_routes_mime_and_preserves_special_suffixes(monkeypatch, tmp_path, filename, mime, expected):
+def test_detect_true_extension_routes_mime_and_preserves_special_suffixes(monkeypatch, tmp_path,
+                                                                          filename, mime, expected):
     monkeypatch.setattr(functions, "sniff_mime", Mock(return_value=mime))
     assert functions.detect_true_extension(tmp_path / filename) == expected
 
@@ -269,7 +271,8 @@ async def test_convert_legacy_batch_passes_only_legacy_files_and_returns_output_
     source = soffice / "a.DOC"
     worker = Mock(return_value={source: out / "a.docx"})
     monkeypatch.setattr(functions, "_soffice_convert_batch", worker)
-    assert await functions.convert_legacy_batch([source, soffice / "b.pdf"], "task") == ({source: out / "a.docx"}, out)
+    assert (await functions.convert_legacy_batch([source, soffice / "b.pdf"], "task") ==
+            ({source: out / "a.docx"}, out))
     worker.assert_called_once_with([source], out)
     assert out.exists()
 
@@ -307,7 +310,8 @@ def test_fix_zip_name_restores_cp866_cyrillic():
 
 
 def test_extract_zip_reads_real_nested_files_and_does_not_count_directories(tmp_path):
-    path = make_zip(tmp_path / "a.zip", [("folder/", b""), ("folder/Документ.txt", b"first"), ("b.txt", b"second")])
+    path = make_zip(tmp_path / "a.zip", [("folder/", b""), ("folder/Документ.txt", b"first"),
+                                         ("b.txt", b"second")])
     out = tmp_path / "out"
     assert zip_extractor.extract_zip(path, out) == 2
     assert (out / "folder/Документ.txt").read_bytes() == b"first"
@@ -595,8 +599,11 @@ async def test_extract_pdf_title_text_uses_only_first_page_at_threshold(monkeypa
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("enabled, ocr_content, expected", [(True, "recognized", "recognized"), (True, "", "short"), (False, "unused", "short")])
-async def test_extract_pdf_title_text_uses_ocr_only_when_enabled_and_falls_back_to_text_layer(monkeypatch, tmp_path, enabled, ocr_content, expected):
+@pytest.mark.parametrize("enabled, ocr_content, expected", [(True, "recognized", "recognized"), (True, "", "short"),
+                                                            (False, "unused", "short")])
+async def test_extract_pdf_title_text_uses_ocr_only_when_enabled_and_falls_back_to_text_layer(monkeypatch, tmp_path,
+                                                                                              enabled, ocr_content,
+                                                                                              expected):
     monkeypatch.setattr(files, "PDF_TITLE_PAGE_MIN_TEXT_CHARS", 10)
     monkeypatch.setattr(files, "PDF_TITLE_PAGE_IMAGE_TEXT_ENABLED", enabled)
     monkeypatch.setattr(files, "extract_file", AsyncMock(
@@ -635,9 +642,11 @@ async def test_extract_pdf_full_text_preserves_order_skips_empty_pages_and_respe
     ([], " abcdefgh ", "abcde"),
     ([], None, ""),
 ])
-async def test_extract_pdf_full_text_applies_character_limit_with_and_without_pages(monkeypatch, tmp_path, pages, content, expected):
+async def test_extract_pdf_full_text_applies_character_limit_with_and_without_pages(monkeypatch, tmp_path, pages,
+                                                                                    content, expected):
     monkeypatch.setattr(files, "MAX_TEXT_CHARS", 5)
-    monkeypatch.setattr(files, "extract_file", AsyncMock(return_value=SimpleNamespace(pages=pages, content=content)))
+    monkeypatch.setattr(files, "extract_file", AsyncMock(return_value=SimpleNamespace(pages=pages,
+                                                                                      content=content)))
     assert await files._extract_pdf_full_text(tmp_path / "a.pdf") == expected
 
 
@@ -759,7 +768,8 @@ async def test_extract_one_returns_error_not_skip_for_empty_text(tmp_path, conte
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("error", [ValueError("invalid format"), OSError("read failure"), RuntimeError("extractor failure")])
+@pytest.mark.parametrize("error", [ValueError("invalid format"), OSError("read failure"),
+                                   RuntimeError("extractor failure")])
 async def test_extract_one_returns_error_not_skip_after_extraction_exception(monkeypatch, tmp_path, error):
     extract = AsyncMock(side_effect=error)
     monkeypatch.setattr(files, "_extract_text", extract)
@@ -823,7 +833,8 @@ def test_extract_rar_does_not_count_directories_as_files(rar_reader, tmp_path):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("read_error", [False, True])
-async def test_extract_text_cleans_own_successful_legacy_conversion_even_if_read_fails(monkeypatch, tmp_path, read_error):
+async def test_extract_text_cleans_own_successful_legacy_conversion_even_if_read_fails(monkeypatch, tmp_path,
+                                                                                       read_error):
     source = tmp_path / "a.doc"
     out = tmp_path / "converted"
     out.mkdir()
@@ -904,8 +915,10 @@ def make_pdf(path):
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 6 0 R >>",
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 7 0 R >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> "
+        b"/Contents 6 0 R >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> "
+        b"/Contents 7 0 R >>",
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
         *[b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream" for stream in streams],
     ]
@@ -925,7 +938,8 @@ def make_pdf(path):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("full_text", [False, True])
-async def test_extract_one_reads_real_pdf_text_layer_and_distinguishes_title_from_full_text(monkeypatch, tmp_path, full_text):
+async def test_extract_one_reads_real_pdf_text_layer_and_distinguishes_title_from_full_text(monkeypatch, tmp_path,
+                                                                                            full_text):
     monkeypatch.setattr(files, "PDF_TITLE_PAGE_IMAGE_TEXT_ENABLED", False)
     path = make_pdf(tmp_path / "purchase.pdf")
     result = await files.extract_one(path, "task", full_text=full_text)
@@ -1065,3 +1079,79 @@ async def test_extract_archive_rejects_non_archive_without_calling_either_worker
 
     zip_worker.assert_not_called()
     rar_worker.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("filename", [
+    "archive.zip",
+    "archive.zip.zip",
+    "archive.zip.zip.zip",
+    "Проект.zip.zip",
+    "10240530501.zip.zip",
+])
+async def test_extract_archive_handles_repeated_zip_extensions(
+        tmp_path, filename
+):
+    path = make_zip(
+        tmp_path / filename,
+        [("document.txt", b"content")]
+    )
+    out = tmp_path / "out"
+
+    assert functions.detect_true_extension(path) == ".zip"
+    assert zipfile.is_zipfile(path) is True
+
+    await archives.extract_archive(path, out)
+
+    assert (out / "document.txt").read_bytes() == b"content"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("filename", [
+    "archive.zip",
+    "archive.zip.zip",
+])
+async def test_extract_archive_rejects_truncated_zip(
+        tmp_path, filename
+):
+    path = make_zip(
+        tmp_path / filename,
+        [("document.txt", b"content")]
+    )
+
+    # Удаляем окончание ZIP-архива.
+    path.write_bytes(path.read_bytes()[:-22])
+
+    out = tmp_path / "out"
+
+    assert zipfile.is_zipfile(path) is False
+
+    with pytest.raises(ValueError):
+        await archives.extract_archive(path, out)
+
+    assert not out.exists()
+
+
+@pytest.mark.asyncio
+async def test_extract_archive_rejects_binary_file_with_double_zip_extension(
+        monkeypatch, tmp_path
+):
+    path = tmp_path / "archive.zip.zip"
+    path.write_bytes(b"\x00\x01\x02\x03")
+
+    monkeypatch.setattr(
+        functions,
+        "sniff_mime",
+        Mock(return_value="application/octet-stream")
+    )
+
+    worker = Mock()
+    monkeypatch.setattr(archives, "extract_zip", worker)
+
+    assert functions.detect_true_extension(path) == ".zip"
+    assert zipfile.is_zipfile(path) is False
+
+    with pytest.raises(ValueError, match="Это не ZIP-архив"):
+        await archives.extract_archive(path, tmp_path / "out")
+
+    worker.assert_not_called()

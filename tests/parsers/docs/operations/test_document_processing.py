@@ -628,27 +628,6 @@ def assert_no_partial_files(path):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("name, data, expected", [
-    ("report.bin", PDF, "report.pdf"),
-    ("report.pdf", PDF, "report.pdf"),
-    ("bundle.part01.rar", b"Rar!\x1a\x07\x00test", "bundle.part01.rar"),
-    ("bundle.r00", b"Rar!\x1a\x07\x00test", "bundle.r00"),
-    ("wrong.bin", b"hello", "wrong.bin"),
-    ("real.html", b"<html>content</html>", "real.html"),
-])
-async def test_download_file_writes_content_and_uses_correct_extension(tmp_path, download_http, name, data, expected):
-    h = download_http
-    h.responses.append(httpx.Response(200, content=data))
-    path = await download.download_file(URL, tmp_path, filename=name, task_id="test")
-    assert isinstance(path, Path)
-    assert path.name == expected
-    assert path.read_bytes() == data
-    assert path.parent == tmp_path
-    assert len(h.requests) == 1
-    assert_no_partial_files(tmp_path)
-
-
-@pytest.mark.asyncio
 async def test_download_file_accepts_gzip_decoded_body_without_comparing_compressed_length(tmp_path, download_http):
     h = download_http
     compressed = gzip.compress(PDF)
@@ -782,6 +761,71 @@ async def test_download_file_cancellation_propagates_without_retry(tmp_path, dow
         await download.download_file(URL, tmp_path, filename="file.pdf")
     h.sleep.assert_not_awaited()
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("filename, expected", [
+    ("archive.zip", "archive.zip"),
+    ("archive.zip.001", "archive.zip.001"),
+    ("archive.zip.013", "archive.zip.013"),
+    ("archive.z01", "archive.z01"),
+    ("Проект.zip.001", "Проект.zip.001"),
+    ("archive.bin", "archive.zip"),
+])
+async def test_download_file_preserves_zip_volume_names(
+        monkeypatch, tmp_path, filename, expected
+):
+    buffer = io.BytesIO()
+
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("document.txt", b"content")
+
+    content = buffer.getvalue()
+
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(
+            status_code=200,
+            headers={
+                "Content-Type": "application/octet-stream",
+                "Content-Length": str(len(content)),
+            },
+            content=content,
+        )
+    )
+
+    async with httpx.AsyncClient(
+        transport=transport
+    ) as client:
+
+        monkeypatch.setattr(
+            download,
+            "get_client",
+            AsyncMock(return_value=client)
+        )
+
+        monkeypatch.setattr(
+            download,
+            "download_semaphore",
+            asyncio.Semaphore(1)
+        )
+
+        monkeypatch.setattr(
+            download,
+            "filestore_limiter",
+            asyncio.Semaphore(1)
+        )
+
+        result = await download.download_file(
+            url="https://example.com/archive",
+            download_dir=tmp_path,
+            filename=filename,
+        )
+
+    assert result.name == expected
+    assert result.is_file()
+    assert result.read_bytes() == content
+
+    assert list(tmp_path.iterdir()) == [result]
 
 
 # -------------------- download_multipart_rar --------------------

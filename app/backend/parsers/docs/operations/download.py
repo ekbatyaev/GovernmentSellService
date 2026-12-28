@@ -4,6 +4,7 @@ from app.backend.parsers.docs.config import (get_client, filestore_limiter, fall
                                              CHUNK_SIZE, download_semaphore)
 from app.backend.parsers.docs.functions import ensure_dir, format_log_kv, safe_filename, guess_extension_from_magic
 from app.backend.parsers.docs.operations.regex.rar import is_rar_part_filename
+from app.backend.parsers.docs.operations.regex.zip import is_zip_part_filename
 from app.backend.parsers.docs.schemas import Entry
 from app.settings import logger
 from urllib.parse import unquote, urlparse
@@ -204,10 +205,8 @@ async def download_file(
 
         # Настоящий HTML-документ допускаем:
         # анализатор впоследствии его пропустит.
-        if (
-            is_probably_html
-            and path.suffix.lower() not in {".html", ".htm"}
-        ):
+        if is_probably_html:
+            path = path.with_suffix(".html")
             logger.warning(
                 "DOWNLOAD HTML RESPONSE | {}".format(
                     format_log_kv(
@@ -252,9 +251,10 @@ async def download_file(
         )
 
         if (
-            magic_ext
-            and path.suffix.lower() != magic_ext
-            and not is_rar_part_filename(path.name)
+                magic_ext
+                and path.suffix.lower() != magic_ext
+                and not is_rar_part_filename(path.name)
+                and not is_zip_part_filename(path.name)
         ):
             path = path.with_suffix(magic_ext)
 
