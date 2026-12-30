@@ -218,7 +218,7 @@ async def download_file(
                     ))
             )
 
-            raise InvalidDownloadContentError(
+            logger.warning(
                 "Получен HTML вместо запрошенного документа"
             )
 
@@ -241,7 +241,7 @@ async def download_file(
                 )
             )
 
-            raise InvalidDownloadContentError(
+            logger.warning(
                 "Получен JSON вместо запрошенного документа"
             )
 

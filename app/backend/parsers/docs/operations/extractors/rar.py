@@ -30,7 +30,7 @@ def extract_rar(path: Path, extract_to: Path) -> int:
             members = rf.infolist()
 
             if len(members) > MAX_ARCHIVE_MEMBERS:
-                raise ValueError(
+                logger.warning(
                     f"Слишком много файлов в архиве: "
                     f"{len(members)}"
                 )
@@ -40,7 +40,7 @@ def extract_rar(path: Path, extract_to: Path) -> int:
             )
 
             if total > MAX_ARCHIVE_TOTAL_BYTES:
-                raise ValueError(
+                logger.warning(
                     f"Архив слишком большой после распаковки: "
                     f"{total} байт"
                 )

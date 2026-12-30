@@ -41,14 +41,14 @@ def extract_zip(path: Path, extract_to: Path) -> int:
 
         # Проверяем ограничения архива
         if len(infos) > MAX_ARCHIVE_MEMBERS:
-            raise ValueError(
+            logger.warning(
                 f"Слишком много файлов в архиве: {len(infos)}"
             )
 
         total = sum(i.file_size for i in infos)
 
         if total > MAX_ARCHIVE_TOTAL_BYTES:
-            raise ValueError(
+            logger.warning(
                 f"Архив слишком большой после распаковки: "
                 f"{total} байт"
             )

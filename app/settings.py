@@ -25,11 +25,11 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    llm_api_key: str
+    llm_api_key: str = Field(repr=False)
     llm_base_url: str
     llm_model_name: str
 
-    system_token: str
+    system_token: str = Field(repr=False)
     kontur_api_key: str | None = None
 
     daily_job_hour_msk: int = 10

@@ -95,9 +95,9 @@ async def send_analysis(date_of_processing_notices: date, rows: list, emails: li
     """
     date_str = date_of_processing_notices.strftime('%d.%m.%Y')
 
-    logger.info(f"""При обработке закупок за {date_str}\n
-    Новых заявок добавлено: {created}\n
-    Заявок обновлено: {updated}\n
+    logger.info(f"""\nПри обработке закупок за {date_str}
+    Новых заявок добавлено: {created}
+    Заявок обновлено: {updated}
     Пропущено: {skipped}
     """)
 

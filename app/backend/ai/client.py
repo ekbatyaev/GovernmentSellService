@@ -120,18 +120,21 @@ class LLMClient:
                 except APITimeoutError as e:
                     last_error = e
                     logger.warning("Таймаут на попытке {}/{}".format(attempt, self.max_retries))
+                    await asyncio.sleep(3)
 
                 except APIStatusError as e:
                     if e.status_code < 500 and e.status_code != 429:
                         raise LLMRequestError(f"Запрос отклонён ({e.status_code}): {e.message}") from e
                     last_error = e
                     logger.warning("Ошибка API на попытке {}/{}: {}".format(attempt, self.max_retries, e))
+                    await asyncio.sleep(3)
 
                 except (APIConnectionError, OpenAIError) as e:
                     last_error = e
                     logger.warning(
                         "Ошибка запроса на попытке {}/{}: {}".format(attempt, self.max_retries, e)
                     )
+                    await asyncio.sleep(3)
 
                 except LLMResponseParseError as e:
                     last_error = e
